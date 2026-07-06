@@ -1,0 +1,86 @@
+type Query {
+  gyms: [Gym!]!
+  gym(id: ID!): Gym
+  routes(gymId: ID!): [Route!]!
+  route(id: ID!): Route
+}
+
+type Mutation {
+  createRoute(input: CreateRouteInput!): Route!
+  placeHold(input: PlaceHoldInput!):   Hold!
+  logTick(input: LogTickInput!):        Tick!
+}
+
+type Gym {
+  id:    ID!
+  name:  String!
+  walls: [Wall!]!
+}
+
+type Wall {
+  id:      ID!
+  gymId:   ID!
+  name:    String!
+  meshUrl: String!
+}
+
+type Route {
+  id:        ID!
+  gymId:     ID!
+  setterId:  ID!
+  name:      String!
+  grade:     String!
+  holds:     [Hold!]!
+  createdAt: String!
+}
+
+type Hold {
+  id:         ID!
+  routeId:    ID!
+  type:       HoldType!
+  color:      String!
+  coordinate: Vector3D!
+}
+
+enum HoldType {
+  start
+  hand
+  foot
+  finish
+}
+
+type Vector3D {
+  x: Float!
+  y: Float!
+  z: Float!
+}
+
+type Tick {
+  id:          ID!
+  userId:      ID!
+  routeId:     ID!
+  completedAt: String!
+  attempts:    Int!
+}
+
+input CreateRouteInput {
+  gymId:    ID!
+  setterId: ID!
+  name:     String!
+  grade:    String!
+}
+
+input PlaceHoldInput {
+  routeId: ID!
+  type:    HoldType!
+  color:   String!
+  x:       Float!
+  y:       Float!
+  z:       Float!
+}
+
+input LogTickInput {
+  userId:   ID!
+  routeId:  ID!
+  attempts: Int!
+}

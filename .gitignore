@@ -1,0 +1,64 @@
+# ── Node / npm ──────────────────────────────────────────────────────────────
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# ── Next.js ──────────────────────────────────────────────────────────────────
+apps/web/.next/
+apps/web/out/
+apps/web/.turbo/
+
+# ── TypeScript build artifacts ───────────────────────────────────────────────
+*.tsbuildinfo
+dist/
+build/
+
+# ── Turbo ────────────────────────────────────────────────────────────────────
+.turbo/
+
+# ── Go ───────────────────────────────────────────────────────────────────────
+# Compiled binaries
+services/core-api/bin/
+services/core-api/core-api
+services/core-api/server
+
+#── Python / mesh-processor ──────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+services/mesh-processor/.venv/
+services/mesh-processor/venv/
+*.egg-info/
+.eggs/
+
+# ── Environment / secrets ────────────────────────────────────────────────────
+.env
+.env.local
+.env.*.local
+.env.production
+
+# ── OS ───────────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── Editor ───────────────────────────────────────────────────────────────────
+.vscode/settings.json
+.idea/
+*.swp
+*.swo
+
+# ── 3D / large assets (check in via Git LFS instead) ─────────────────────────
+*.ply
+*.las
+*.laz
+*.e57
+# Keep test-wall.glb — it's tiny (1 kB) and needed for local dev
+# Production GLBs from mesh-processor are stored in S3, not the repo
+
+# ── AWS / cloud ──────────────────────────────────────────────────────────────
+.aws/credentials
