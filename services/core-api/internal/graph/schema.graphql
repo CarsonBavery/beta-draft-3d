@@ -6,9 +6,10 @@ type Query {
 }
 
 type Mutation {
-  createRoute(input: CreateRouteInput!): Route!
-  placeHold(input: PlaceHoldInput!):   Hold!
-  logTick(input: LogTickInput!):        Tick!
+  createRoute(input: CreateRouteInput!):          Route!
+  placeHold(input: PlaceHoldInput!):              Hold!
+  logTick(input: LogTickInput!):                  Tick!
+  updateWallMesh(wallId: ID!, meshUrl: String!):  Wall!
 }
 
 type Gym {
