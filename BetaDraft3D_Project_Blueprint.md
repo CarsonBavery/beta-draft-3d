@@ -183,7 +183,7 @@ Previously Phase 12; delayed until web app is fully production-ready.
 
 ## 4. Context Ledger — Status Matrix
 
-**Last Structural Change:** 2026-07-05 — Phase 10 complete. Tick logging user flow added. `/routes` list page (`apps/web/src/app/routes/page.tsx`): fetches `routes(gymId)`, grade-colored badges, hold counts, dates, links to detail. `/routes/[id]` detail page (`apps/web/src/app/routes/[id]/page.tsx`): full-viewport read-only WallViewer (no `onHoldPlaced`), info panel overlay (top-right) with grade badge, hold type breakdown, tick form (attempts 1–5 selector, confirm button, success/error state); checks `/api/auth/me` on mount — shows "Sign in to log a tick" link when unauthenticated. `logTick(routeId, userId, attempts)` mutation wired. StatusPanel updated to Phase 10 / 2026-07-05. Next: Phase 11 — mesh-processor S3 integration.
+**Last Structural Change:** 2026-07-06 — Phase 11 complete. Tick logging user flow added. `/routes` list page (`apps/web/src/app/routes/page.tsx`): fetches `routes(gymId)`, grade-colored badges, hold counts, dates, links to detail. `/routes/[id]` detail page (`apps/web/src/app/routes/[id]/page.tsx`): full-viewport read-only WallViewer (no `onHoldPlaced`), info panel overlay (top-right) with grade badge, hold type breakdown, tick form (attempts 1–5 selector, confirm button, success/error state); checks `/api/auth/me` on mount — shows "Sign in to log a tick" link when unauthenticated. `logTick(routeId, userId, attempts)` mutation wired. StatusPanel updated to Phase 10 / 2026-07-05. Next: Phase 12 — Route Lifecycle Management.
 **Blockers:** None.
 
 ### Known Quirks
@@ -270,8 +270,11 @@ Previously Phase 12; delayed until web app is fully production-ready.
 | `apps/web/src/app/routes/[id]/page.tsx` — read-only WallViewer, info panel overlay | Route Detail Page | [Completed] |
 | `logTick` mutation + attempts selector (1–5) + auth-gated tick form | Feature | [Completed] |
 | **— Phase 11: mesh-processor Integration —** | | |
-| mesh-processor S3 upload step | Feature | [Not Started] |
-| `updateWallMesh` mutation in Go API | Feature | [Not Started] |
+| `services/mesh-processor/main.py` — `.ply` header parsing, Stage 4 S3 upload (boto3), `--wall-id`/`--api-url` flags | Feature | [Completed] |
+| `services/mesh-processor/requirements.txt` — added `boto3>=1.34.0` | Config | [Completed] |
+| `schema.graphql` — `updateWallMesh(wallId, meshUrl): Wall!` mutation | Schema | [Completed] |
+| `internal/graph/schema.resolvers.go` — `UpdateWallMesh` resolver (`UPDATE walls SET mesh_url`) | Resolver | [Completed] |
+| `internal/graph/resolvers_helpers.go` — extracted `wallsForGym`/`holdsForRoute` (gqlgen hygiene) | Refactor | [Completed] |
 | **— Phase 12: Route Lifecycle Management —** | | |
 | DB `status` column on routes; `updateRoute`/`archiveRoute` mutations | Feature | [Not Started] |
 | Route list filtered to `status = active` by default | Feature | [Not Started] |

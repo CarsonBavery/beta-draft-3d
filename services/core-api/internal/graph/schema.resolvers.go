@@ -9,55 +9,59 @@ import (
 	"context"
 
 	"github.com/betadraft3d/core-api/internal/graph/model"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// ── helpers ──────────────────────────────────────────────────────────────────
+// CreateRoute is the resolver for the createRoute field.
+func (r *mutationResolver) CreateRoute(ctx context.Context, input model.CreateRouteInput) (*model.Route, error) {
+	rt := &model.Route{Holds: []*model.Hold{}}
+	err := r.DB.QueryRow(ctx,
+		`INSERT INTO routes (gym_id, setter_id, name, grade)
+		 VALUES ($1, $2, $3, $4)
+		 RETURNING id::text, gym_id::text, setter_id::text, name, grade, created_at::text`,
+		input.GymID, input.SetterID, input.Name, input.Grade,
+	).Scan(&rt.ID, &rt.GymID, &rt.SetterID, &rt.Name, &rt.Grade, &rt.CreatedAt)
+	return rt, err
+}
 
-func wallsForGym(ctx context.Context, db *pgxpool.Pool, gymID string) ([]*model.Wall, error) {
-	rows, err := db.Query(ctx,
-		`SELECT id::text, gym_id::text, name, mesh_url
-		   FROM walls WHERE gym_id = $1 ORDER BY name`, gymID)
+// PlaceHold is the resolver for the placeHold field.
+func (r *mutationResolver) PlaceHold(ctx context.Context, input model.PlaceHoldInput) (*model.Hold, error) {
+	h := &model.Hold{Coordinate: &model.Vector3d{}}
+	var holdType string
+	err := r.DB.QueryRow(ctx,
+		`INSERT INTO holds (route_id, type, color, x, y, z)
+		 VALUES ($1, $2, $3, $4, $5, $6)
+		 RETURNING id::text, route_id::text, type, color, x, y, z`,
+		input.RouteID, string(input.Type), input.Color, input.X, input.Y, input.Z,
+	).Scan(&h.ID, &h.RouteID, &holdType, &h.Color, &h.Coordinate.X, &h.Coordinate.Y, &h.Coordinate.Z)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-
-	var out []*model.Wall
-	for rows.Next() {
-		w := &model.Wall{}
-		if err := rows.Scan(&w.ID, &w.GymID, &w.Name, &w.MeshURL); err != nil {
-			return nil, err
-		}
-		out = append(out, w)
-	}
-	return out, rows.Err()
+	h.Type = model.HoldType(holdType)
+	return h, nil
 }
 
-func holdsForRoute(ctx context.Context, db *pgxpool.Pool, routeID string) ([]*model.Hold, error) {
-	rows, err := db.Query(ctx,
-		`SELECT id::text, route_id::text, type, color, x, y, z
-		   FROM holds WHERE route_id = $1`, routeID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []*model.Hold
-	for rows.Next() {
-		h := &model.Hold{Coordinate: &model.Vector3d{}}
-		var holdType string
-		if err := rows.Scan(&h.ID, &h.RouteID, &holdType, &h.Color,
-			&h.Coordinate.X, &h.Coordinate.Y, &h.Coordinate.Z); err != nil {
-			return nil, err
-		}
-		h.Type = model.HoldType(holdType)
-		out = append(out, h)
-	}
-	return out, rows.Err()
+// LogTick is the resolver for the logTick field.
+func (r *mutationResolver) LogTick(ctx context.Context, input model.LogTickInput) (*model.Tick, error) {
+	t := &model.Tick{}
+	err := r.DB.QueryRow(ctx,
+		`INSERT INTO ticks (user_id, route_id, attempts)
+		 VALUES ($1, $2, $3)
+		 RETURNING id::text, user_id::text, route_id::text, attempts, completed_at::text`,
+		input.UserID, input.RouteID, input.Attempts,
+	).Scan(&t.ID, &t.UserID, &t.RouteID, &t.Attempts, &t.CompletedAt)
+	return t, err
 }
 
-// ── queries ───────────────────────────────────────────────────────────────────
+// UpdateWallMesh is the resolver for the updateWallMesh field.
+func (r *mutationResolver) UpdateWallMesh(ctx context.Context, wallID string, meshURL string) (*model.Wall, error) {
+	w := &model.Wall{}
+	err := r.DB.QueryRow(ctx,
+		`UPDATE walls SET mesh_url = $1 WHERE id = $2
+		 RETURNING id::text, gym_id::text, name, mesh_url`,
+		meshURL, wallID,
+	).Scan(&w.ID, &w.GymID, &w.Name, &w.MeshURL)
+	return w, err
+}
 
 // Gyms is the resolver for the gyms field.
 func (r *queryResolver) Gyms(ctx context.Context) ([]*model.Gym, error) {
@@ -133,51 +137,6 @@ func (r *queryResolver) Route(ctx context.Context, id string) (*model.Route, err
 	return rt, err
 }
 
-// ── mutations ─────────────────────────────────────────────────────────────────
-
-// CreateRoute is the resolver for the createRoute field.
-func (r *mutationResolver) CreateRoute(ctx context.Context, input model.CreateRouteInput) (*model.Route, error) {
-	rt := &model.Route{Holds: []*model.Hold{}}
-	err := r.DB.QueryRow(ctx,
-		`INSERT INTO routes (gym_id, setter_id, name, grade)
-		 VALUES ($1, $2, $3, $4)
-		 RETURNING id::text, gym_id::text, setter_id::text, name, grade, created_at::text`,
-		input.GymID, input.SetterID, input.Name, input.Grade,
-	).Scan(&rt.ID, &rt.GymID, &rt.SetterID, &rt.Name, &rt.Grade, &rt.CreatedAt)
-	return rt, err
-}
-
-// PlaceHold is the resolver for the placeHold field.
-func (r *mutationResolver) PlaceHold(ctx context.Context, input model.PlaceHoldInput) (*model.Hold, error) {
-	h := &model.Hold{Coordinate: &model.Vector3d{}}
-	var holdType string
-	err := r.DB.QueryRow(ctx,
-		`INSERT INTO holds (route_id, type, color, x, y, z)
-		 VALUES ($1, $2, $3, $4, $5, $6)
-		 RETURNING id::text, route_id::text, type, color, x, y, z`,
-		input.RouteID, string(input.Type), input.Color, input.X, input.Y, input.Z,
-	).Scan(&h.ID, &h.RouteID, &holdType, &h.Color, &h.Coordinate.X, &h.Coordinate.Y, &h.Coordinate.Z)
-	if err != nil {
-		return nil, err
-	}
-	h.Type = model.HoldType(holdType)
-	return h, nil
-}
-
-// LogTick is the resolver for the logTick field.
-func (r *mutationResolver) LogTick(ctx context.Context, input model.LogTickInput) (*model.Tick, error) {
-	t := &model.Tick{}
-	err := r.DB.QueryRow(ctx,
-		`INSERT INTO ticks (user_id, route_id, attempts)
-		 VALUES ($1, $2, $3)
-		 RETURNING id::text, user_id::text, route_id::text, attempts, completed_at::text`,
-		input.UserID, input.RouteID, input.Attempts,
-	).Scan(&t.ID, &t.UserID, &t.RouteID, &t.Attempts, &t.CompletedAt)
-	return t, err
-}
-
-// ── resolver wiring ───────────────────────────────────────────────────────────
-
 // Mutation returns MutationResolver implementation.
 func (r *Resolver) Mutation() MutationResolver { return &mutationResolver{r} }
 
@@ -188,3 +147,5 @@ type (
 	mutationResolver struct{ *Resolver }
 	queryResolver    struct{ *Resolver }
 )
+
+

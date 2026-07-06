@@ -52,9 +52,10 @@ type ComplexityRoot struct {
 	}
 
 	Mutation struct {
-		CreateRoute func(childComplexity int, input model.CreateRouteInput) int
-		LogTick     func(childComplexity int, input model.LogTickInput) int
-		PlaceHold   func(childComplexity int, input model.PlaceHoldInput) int
+		CreateRoute    func(childComplexity int, input model.CreateRouteInput) int
+		LogTick        func(childComplexity int, input model.LogTickInput) int
+		PlaceHold      func(childComplexity int, input model.PlaceHoldInput) int
+		UpdateWallMesh func(childComplexity int, wallID string, meshURL string) int
 	}
 
 	Query struct {
@@ -104,6 +105,7 @@ type MutationResolver interface {
 	CreateRoute(ctx context.Context, input model.CreateRouteInput) (*model.Route, error)
 	PlaceHold(ctx context.Context, input model.PlaceHoldInput) (*model.Hold, error)
 	LogTick(ctx context.Context, input model.LogTickInput) (*model.Tick, error)
+	UpdateWallMesh(ctx context.Context, wallID string, meshURL string) (*model.Wall, error)
 }
 type QueryResolver interface {
 	Gyms(ctx context.Context) ([]*model.Gym, error)
@@ -213,6 +215,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.PlaceHold(childComplexity, args["input"].(model.PlaceHoldInput)), true
+	case "Mutation.updateWallMesh":
+		if e.ComplexityRoot.Mutation.UpdateWallMesh == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_updateWallMesh_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.UpdateWallMesh(childComplexity, args["wallId"].(string), args["meshUrl"].(string)), true
 
 	case "Query.gym":
 		if e.ComplexityRoot.Query.Gym == nil {
@@ -726,6 +739,28 @@ func (ec *executionContext) field_Mutation_placeHold_args(ctx context.Context, r
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_updateWallMesh_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "wallId",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["wallId"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "meshUrl",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["meshUrl"] = arg1
+	return args, nil
+}
+
 func (ec *executionContext) field_Query___type_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -1170,6 +1205,50 @@ func (ec *executionContext) fieldContext_Mutation_logTick(ctx context.Context, f
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Mutation_logTick_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_updateWallMesh(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_updateWallMesh(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().UpdateWallMesh(ctx, fc.Args["wallId"].(string), fc.Args["meshUrl"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.Wall) graphql.Marshaler {
+			return ec.marshalNWall2ᚖgithubᚗcomᚋbetadraft3dᚋcoreᚑapiᚋinternalᚋgraphᚋmodelᚐWall(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_updateWallMesh(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Wall(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_updateWallMesh_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -3236,6 +3315,13 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "updateWallMesh":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_updateWallMesh(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -4232,6 +4318,10 @@ func (ec *executionContext) marshalNVector3D2ᚖgithubᚗcomᚋbetadraft3dᚋcor
 		return graphql.Null
 	}
 	return ec._Vector3D(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNWall2githubᚗcomᚋbetadraft3dᚋcoreᚑapiᚋinternalᚋgraphᚋmodelᚐWall(ctx context.Context, sel ast.SelectionSet, v model.Wall) graphql.Marshaler {
+	return ec._Wall(ctx, sel, &v)
 }
 
 func (ec *executionContext) marshalNWall2ᚕᚖgithubᚗcomᚋbetadraft3dᚋcoreᚑapiᚋinternalᚋgraphᚋmodelᚐWallᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.Wall) graphql.Marshaler {

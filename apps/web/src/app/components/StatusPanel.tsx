@@ -28,8 +28,10 @@ const STATUS_ITEMS: { label: string; done: boolean }[] = [
   // Phase 10: Tick logging
   { label: '/routes list + /routes/[id] detail', done: true },
   { label: 'logTick mutation + attempts selector', done: true },
+  // Phase 11: mesh-processor S3
+  { label: 'mesh-processor .ply support + S3 upload', done: true },
+  { label: 'updateWallMesh mutation + resolver', done: true },
   // Upcoming
-  { label: 'Phase 11: mesh-processor → S3', done: false },
   { label: 'Phase 12: Route lifecycle mgmt', done: false },
 ];
 
@@ -88,7 +90,7 @@ export default function StatusPanel({ holds }: Props) {
           BetaDraft3D
         </div>
         <div style={{ color: '#6b7280', fontSize: 11, marginTop: 3 }}>
-          Phase 10 &nbsp;·&nbsp; 2026-07-05
+          Phase 11 &nbsp;·&nbsp; 2026-07-06
         </div>
         <div style={{ marginTop: 8, height: 4, background: 'rgba(255,255,255,0.06)', borderRadius: 2 }}>
           <div
