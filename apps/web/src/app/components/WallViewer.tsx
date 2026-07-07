@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense } from 'react';
+import { Suspense, Component, type ReactNode } from 'react';
 import { Canvas, type ThreeEvent } from '@react-three/fiber';
 import { OrbitControls, useGLTF } from '@react-three/drei';
 import type { Hold, Vector3D } from '@betadraft3d/types';
@@ -30,6 +30,21 @@ function WallMesh({ onHoldPlaced }: Pick<Props, 'onHoldPlaced'>) {
       <meshStandardMaterial color="#8b7355" roughness={0.85} metalness={0.05} />
     </mesh>
   );
+}
+
+// ── Error boundary — catches useGLTF fetch failures and falls back to box ──
+
+class GLBErrorBoundary extends Component<
+  { url: string; fallback: ReactNode; children: ReactNode },
+  { error: boolean }
+> {
+  state = { error: false };
+  static getDerivedStateFromError() { return { error: true }; }
+  componentDidUpdate(prev: { url: string }) {
+    // Reset when the URL changes so a corrected URL retries.
+    if (prev.url !== this.props.url) this.setState({ error: false });
+  }
+  render() { return this.state.error ? this.props.fallback : this.props.children; }
 }
 
 // ── GLTF mesh — loaded from meshUrl when provided ──────────────────────────
@@ -62,10 +77,11 @@ export default function WallViewer({ meshUrl, holds = [], onHoldPlaced }: Props)
 
       {meshUrl
         ? (
-          // Show box geometry while the GLB is being fetched, then swap to the real mesh.
-          <Suspense fallback={<WallMesh onHoldPlaced={onHoldPlaced} />}>
-            <WallMeshGLTF url={meshUrl} onHoldPlaced={onHoldPlaced} />
-          </Suspense>
+          <GLBErrorBoundary url={meshUrl} fallback={<WallMesh onHoldPlaced={onHoldPlaced} />}>
+            <Suspense fallback={<WallMesh onHoldPlaced={onHoldPlaced} />}>
+              <WallMeshGLTF url={meshUrl} onHoldPlaced={onHoldPlaced} />
+            </Suspense>
+          </GLBErrorBoundary>
         )
         : <WallMesh onHoldPlaced={onHoldPlaced} />
       }
