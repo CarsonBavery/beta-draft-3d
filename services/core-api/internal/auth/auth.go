@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"os"
@@ -8,6 +9,21 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 )
+
+type contextKey string
+
+const userContextKey contextKey = "auth_user"
+
+// WithUser stores validated claims in the request context.
+func WithUser(ctx context.Context, claims *Claims) context.Context {
+	return context.WithValue(ctx, userContextKey, claims)
+}
+
+// UserFromContext retrieves claims set by WithUser. Returns nil if unauthenticated.
+func UserFromContext(ctx context.Context) *Claims {
+	claims, _ := ctx.Value(userContextKey).(*Claims)
+	return claims
+}
 
 const cookieName = "auth_token"
 

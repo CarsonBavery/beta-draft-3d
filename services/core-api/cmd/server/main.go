@@ -51,7 +51,8 @@ func main() {
 		w.Write([]byte(`{"status":"ok"}`))
 	})
 
-	r.Handle("/graphql", gqlHandler)
+	// Inject auth claims into context for every GraphQL request that carries a valid cookie.
+	r.Handle("/graphql", authContextMiddleware(gqlHandler))
 	r.Get("/playground", playground.Handler("BetaDraft3D GraphQL", "/graphql"))
 
 	r.Post("/auth/login", handleLogin(pool))
@@ -62,6 +63,17 @@ func main() {
 	if err := http.ListenAndServe(":"+port, r); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// authContextMiddleware validates the auth cookie (if present) and stores claims in context.
+// Unauthenticated requests pass through — resolvers decide whether auth is required.
+func authContextMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if claims, err := auth.ValidateRequest(r); err == nil {
+			r = r.WithContext(auth.WithUser(r.Context(), claims))
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // corsMiddleware permits the Next.js dev server and direct playground access.

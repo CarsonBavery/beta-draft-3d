@@ -52,9 +52,11 @@ type ComplexityRoot struct {
 	}
 
 	Mutation struct {
+		ArchiveRoute   func(childComplexity int, id string) int
 		CreateRoute    func(childComplexity int, input model.CreateRouteInput) int
 		LogTick        func(childComplexity int, input model.LogTickInput) int
 		PlaceHold      func(childComplexity int, input model.PlaceHoldInput) int
+		UpdateRoute    func(childComplexity int, input model.UpdateRouteInput) int
 		UpdateWallMesh func(childComplexity int, wallID string, meshURL string) int
 	}
 
@@ -73,6 +75,7 @@ type ComplexityRoot struct {
 		ID        func(childComplexity int) int
 		Name      func(childComplexity int) int
 		SetterID  func(childComplexity int) int
+		Status    func(childComplexity int) int
 	}
 
 	Tick struct {
@@ -106,6 +109,8 @@ type MutationResolver interface {
 	PlaceHold(ctx context.Context, input model.PlaceHoldInput) (*model.Hold, error)
 	LogTick(ctx context.Context, input model.LogTickInput) (*model.Tick, error)
 	UpdateWallMesh(ctx context.Context, wallID string, meshURL string) (*model.Wall, error)
+	UpdateRoute(ctx context.Context, input model.UpdateRouteInput) (*model.Route, error)
+	ArchiveRoute(ctx context.Context, id string) (*model.Route, error)
 }
 type QueryResolver interface {
 	Gyms(ctx context.Context) ([]*model.Gym, error)
@@ -182,6 +187,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.Hold.Type(childComplexity), true
 
+	case "Mutation.archiveRoute":
+		if e.ComplexityRoot.Mutation.ArchiveRoute == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_archiveRoute_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.ArchiveRoute(childComplexity, args["id"].(string)), true
 	case "Mutation.createRoute":
 		if e.ComplexityRoot.Mutation.CreateRoute == nil {
 			break
@@ -215,6 +231,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.PlaceHold(childComplexity, args["input"].(model.PlaceHoldInput)), true
+	case "Mutation.updateRoute":
+		if e.ComplexityRoot.Mutation.UpdateRoute == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_updateRoute_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.UpdateRoute(childComplexity, args["input"].(model.UpdateRouteInput)), true
 	case "Mutation.updateWallMesh":
 		if e.ComplexityRoot.Mutation.UpdateWallMesh == nil {
 			break
@@ -310,6 +337,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Route.SetterID(childComplexity), true
+	case "Route.status":
+		if e.ComplexityRoot.Route.Status == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Route.Status(childComplexity), true
 
 	case "Tick.attempts":
 		if e.ComplexityRoot.Tick.Attempts == nil {
@@ -397,6 +430,7 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 		ec.unmarshalInputCreateRouteInput,
 		ec.unmarshalInputLogTickInput,
 		ec.unmarshalInputPlaceHoldInput,
+		ec.unmarshalInputUpdateRouteInput,
 	)
 	first := true
 
@@ -531,6 +565,8 @@ func (ec *executionContext) childFields_Route(ctx context.Context, field graphql
 		return ec.fieldContext_Route_name(ctx, field)
 	case "grade":
 		return ec.fieldContext_Route_grade(ctx, field)
+	case "status":
+		return ec.fieldContext_Route_status(ctx, field)
 	case "holds":
 		return ec.fieldContext_Route_holds(ctx, field)
 	case "createdAt":
@@ -697,6 +733,20 @@ func (ec *executionContext) childFields___Type(ctx context.Context, field graphq
 
 // region    ***************************** args.gotpl *****************************
 
+func (ec *executionContext) field_Mutation_archiveRoute_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_createRoute_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -731,6 +781,20 @@ func (ec *executionContext) field_Mutation_placeHold_args(ctx context.Context, r
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
 		func(ctx context.Context, v any) (model.PlaceHoldInput, error) {
 			return ec.unmarshalNPlaceHoldInput2githubᚗcomᚋbetadraft3dᚋcoreᚑapiᚋinternalᚋgraphᚋmodelᚐPlaceHoldInput(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["input"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_updateRoute_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
+		func(ctx context.Context, v any) (model.UpdateRouteInput, error) {
+			return ec.unmarshalNUpdateRouteInput2githubᚗcomᚋbetadraft3dᚋcoreᚑapiᚋinternalᚋgraphᚋmodelᚐUpdateRouteInput(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -1255,6 +1319,94 @@ func (ec *executionContext) fieldContext_Mutation_updateWallMesh(ctx context.Con
 	return fc, nil
 }
 
+func (ec *executionContext) _Mutation_updateRoute(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_updateRoute(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().UpdateRoute(ctx, fc.Args["input"].(model.UpdateRouteInput))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.Route) graphql.Marshaler {
+			return ec.marshalNRoute2ᚖgithubᚗcomᚋbetadraft3dᚋcoreᚑapiᚋinternalᚋgraphᚋmodelᚐRoute(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_updateRoute(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Route(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_updateRoute_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_archiveRoute(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_archiveRoute(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().ArchiveRoute(ctx, fc.Args["id"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.Route) graphql.Marshaler {
+			return ec.marshalNRoute2ᚖgithubᚗcomᚋbetadraft3dᚋcoreᚑapiᚋinternalᚋgraphᚋmodelᚐRoute(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_archiveRoute(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Route(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_archiveRoute_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query_gyms(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -1607,6 +1759,29 @@ func (ec *executionContext) _Route_grade(ctx context.Context, field graphql.Coll
 	)
 }
 func (ec *executionContext) fieldContext_Route_grade(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Route", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _Route_status(ctx context.Context, field graphql.CollectedField, obj *model.Route) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Route_status(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Status, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Route_status(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("Route", field, false, false, errors.New("field of type String does not have child fields"))
 }
 
@@ -3160,6 +3335,50 @@ func (ec *executionContext) unmarshalInputPlaceHoldInput(ctx context.Context, ob
 	return it, nil
 }
 
+func (ec *executionContext) unmarshalInputUpdateRouteInput(ctx context.Context, obj any) (model.UpdateRouteInput, error) {
+	var it model.UpdateRouteInput
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"id", "name", "grade"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "id":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("id"))
+			data, err := ec.unmarshalNID2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ID = data
+		case "name":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("name"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Name = data
+		case "grade":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("grade"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Grade = data
+		}
+	}
+	return it, nil
+}
+
 // endregion **************************** input.gotpl *****************************
 
 // region    ************************** interface.gotpl ***************************
@@ -3318,6 +3537,20 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 		case "updateWallMesh":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_updateWallMesh(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "updateRoute":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_updateRoute(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "archiveRoute":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_archiveRoute(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
@@ -3520,6 +3753,11 @@ func (ec *executionContext) _Route(ctx context.Context, sel ast.SelectionSet, ob
 			}
 		case "grade":
 			out.Values[i] = ec._Route_grade(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "status":
+			out.Values[i] = ec._Route_status(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -4308,6 +4546,11 @@ func (ec *executionContext) marshalNTick2ᚖgithubᚗcomᚋbetadraft3dᚋcoreᚑ
 		return graphql.Null
 	}
 	return ec._Tick(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNUpdateRouteInput2githubᚗcomᚋbetadraft3dᚋcoreᚑapiᚋinternalᚋgraphᚋmodelᚐUpdateRouteInput(ctx context.Context, v any) (model.UpdateRouteInput, error) {
+	res, err := ec.unmarshalInputUpdateRouteInput(ctx, v)
+	return res, graphql.ErrorOnPath(ctx, err)
 }
 
 func (ec *executionContext) marshalNVector3D2ᚖgithubᚗcomᚋbetadraft3dᚋcoreᚑapiᚋinternalᚋgraphᚋmodelᚐVector3d(ctx context.Context, sel ast.SelectionSet, v *model.Vector3d) graphql.Marshaler {

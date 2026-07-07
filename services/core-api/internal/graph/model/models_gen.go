@@ -57,6 +57,7 @@ type Route struct {
 	SetterID  string  `json:"setterId"`
 	Name      string  `json:"name"`
 	Grade     string  `json:"grade"`
+	Status    string  `json:"status"`
 	Holds     []*Hold `json:"holds"`
 	CreatedAt string  `json:"createdAt"`
 }
@@ -67,6 +68,12 @@ type Tick struct {
 	RouteID     string `json:"routeId"`
 	CompletedAt string `json:"completedAt"`
 	Attempts    int    `json:"attempts"`
+}
+
+type UpdateRouteInput struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Grade string `json:"grade"`
 }
 
 type Vector3d struct {

@@ -10,6 +10,8 @@ type Mutation {
   placeHold(input: PlaceHoldInput!):              Hold!
   logTick(input: LogTickInput!):                  Tick!
   updateWallMesh(wallId: ID!, meshUrl: String!):  Wall!
+  updateRoute(input: UpdateRouteInput!):          Route!
+  archiveRoute(id: ID!):                          Route!
 }
 
 type Gym {
@@ -31,6 +33,7 @@ type Route {
   setterId:  ID!
   name:      String!
   grade:     String!
+  status:    String!
   holds:     [Hold!]!
   createdAt: String!
 }
@@ -84,4 +87,10 @@ input LogTickInput {
   userId:   ID!
   routeId:  ID!
   attempts: Int!
+}
+
+input UpdateRouteInput {
+  id:    ID!
+  name:  String!
+  grade: String!
 }

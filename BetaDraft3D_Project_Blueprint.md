@@ -1,7 +1,9 @@
 # Project Blueprint: BetaDraft3D
 
 ## 1. Project Overview & Architecture
-BetaDraft3D is a web and mobile platform designed for climbing gyms and route setters to visualize routes on 3D wall scans, manage setting workflows, and allow users to log ("tick") completed climbs.
+BetaDraft3D is a web and mobile platform for climbing gyms to publish their 3D wall scans, allow route setters to place and manage routes on those walls, and let climbers discover routes and log their sends.
+
+**Core model:** Gyms and their walls are a curated, admin-seeded catalogue — not user-created. Each gym has one or more physical walls, each represented by a processed `.glb` mesh stored in S3. Routes exist on a specific wall (not just a gym); the 3D render of that wall with hold markers is the canonical route visualization. There are no flat photos of routes — the 3D interactive view is the only viewing surface.
 
 ### Tech Stack Strategy
 To maximize token efficiency and code reuse across web/mobile interfaces, the project utilizes a unified, component-driven ecosystem:
@@ -123,68 +125,118 @@ Setters can edit and retire routes; the system enforces a status workflow.
 - Route list defaults to `status = 'active'`; archived routes hidden from public list
 - **Dependency:** Phase 10 (route detail page to place controls on).
 
-### Phase 13 — Hold Visualization Enhancement
+### Phase 13 — App Shell + Global Navigation
+Establish a consistent UI foundation before the remaining pages are built. Every subsequent phase drops into this shell automatically.
+- `<AppNav>` component: sticky top bar with logo, nav links (Find a Gym | Routes), and an auth-state pill (Sign In → `/login` when logged out; email + Sign Out when logged in)
+- `apps/web/src/app/layout.tsx` updated to render `<AppNav>` above `{children}`
+- Shared `useAuth()` hook (`packages/ui-core` or a new `hooks/useAuth.ts`) — fetches `/api/auth/me` once on mount, caches result in module-level state so every page gets the same user object without duplicate requests
+- Consistent dark-theme token file (`src/app/theme.ts`) — colour + spacing constants used across all pages going forward (replaces per-file inline constants)
+- `/login` and `/register` pages use a centred card layout (no nav); all other pages render inside the shell
+- **Dependency:** None — purely frontend. Observable: nav bar appears across all pages.
+
+### Phase 14 — Hold Visualization Enhancement
 Richer hold rendering to match real route-setting conventions.
-- Sequence numbers: each HoldMarker renders its 1-based index as a text label
-- Route path line: `<Line>` (drei) connecting holds in placement order
-- Hold click in view mode → info tooltip (type, position, sequence)
-- WallViewer gains `readOnly` prop — disables click-to-place without removing OrbitControls
-- **Dependency:** Phases 6 + 10 (holds rendered; route detail view exists).
+- Sequence numbers: each `HoldMarker` renders its 1-based index as a `<Text>` sprite (drei `<Text>` component, no external font file needed)
+- Route path line: `<Line>` (drei) connecting holds in placement order as a thin coloured polyline
+- Hold click in view mode → floating info card overlay (type, sequence number, XYZ coordinate) — rendered in DOM, not in Three.js scene
+- WallViewer gains explicit `readOnly: boolean` prop — when true, disables click-to-place while keeping OrbitControls active; replaces the current implicit "omit onHoldPlaced" pattern
+- **Dependency:** Phases 6 + 10 (holds rendered; route detail view exists). Observable: numbered holds, connected path line.
 
-### Phase 14 — Public Route Viewer & Sharing
-Anyone can view a route without logging in; routes are shareable by URL.
-- `/routes/[id]` is fully public (no auth cookie required)
-- Route page shows setter display name, grade badge, set date
-- QR code component (pure JS, no external lib) generating a data-URL for the route URL
-- `route(id)` GraphQL query returns `setter { displayName }` (add join to users table in resolver)
-- **Dependency:** Phase 12 (route status; archived routes return 404 or "not active" message).
+### Phase 15 — Gym Finder + Wall-Scoped Routes
+Expose the curated gym catalogue and wire routes to specific walls rather than just gyms.
 
-### Phase 15 — Gym Dashboard + Route Search
-Setters get a management overview; all users get search/filter.
-- `/gym` dashboard (setter auth) — route count by grade (SVG bar chart, no lib), recent-activity feed
-- Route list gains grade-range filter, setter filter, status filter (active/archived toggle)
-- Go API: `routes(gymId)` query gains optional `grade`, `setterId`, `status` filter args
-- **Dependency:** Phases 10 + 14.
+**Data model correction:** Routes currently store only `gym_id`. Since a route lives on a specific physical wall (each wall has its own `.glb` mesh), routes need a `wall_id` FK. This phase adds it.
+
+- DB: add `city TEXT NOT NULL DEFAULT ''` to `gyms`; migration `002_gym_city.sql`; seed data updated with city for Vertical World
+- DB: add `wall_id UUID NOT NULL REFERENCES walls(id)` to `routes`; migration `002b_route_wall.sql`; seed routes assigned to the Main Slab wall. `gym_id` kept on routes as a denormalised shortcut (enforced consistent at write time)
+- API: `Gym` type gains `city: String!`; `Wall` gains `routeCount: Int!` (COUNT subquery, no N+1); `Route` type gains `wallId: ID!`; `createRoute` input gains `wallId: ID!`
+- `/gyms` page — curated gym card grid (name, city, wall count); no "add a gym" UI — gyms are admin-seeded
+- `/gyms/[gymId]` page — gym detail: wall cards with route count and "View Wall" button; clicking a wall opens the 3D wall viewer
+- `/gyms/[gymId]/walls/[wallId]` page — full-screen 3D viewer for that wall; route list side-panel showing all active routes on this wall; clicking a route highlights its holds
+- `/gyms/[gymId]/walls/[wallId]/routes/[routeId]` page — route detail: same full-screen 3D viewer, only the selected route's holds rendered, info panel overlaid
+- Replace hardcoded `DEV_GYM_ID` across frontend; setter workflow `SetterPanel` gains a wall selector
+- **Dependency:** Phase 13 (AppNav shell). Observable: Gym Finder + wall-level 3D browser; routes tied to a specific wall's mesh.
 
 ---
 > **⚑ After Phase 15 — One-Time Full Project Re-read**
 > Before starting Phase 16, perform a full read of every source file in the monorepo to reconcile the blueprint's mental model with actual code state. This re-read happens **once** at this checkpoint; do not repeat it unless explicitly requested in a future session.
 ---
 
-### Phase 16 — User Profile + Tick History
-- `/profile` page (auth required) — tick log table (route name, grade, date, attempts)
-- Grade histogram: simple inline SVG bar chart, one bar per grade in the V-scale
-- Progression stat: earliest send date per grade (first V-grade ladder)
-- **Dependency:** Phase 9 (auth), Phase 10 (ticks exist in DB).
+### Phase 16 — Real Auth (Registration + bcrypt)
+Replace the dev-password shortcut with production-ready credential management.
+- DB: add `password_hash TEXT NOT NULL DEFAULT ''` to `users`; migration `003_user_password.sql`
+- Go: add `golang.org/x/crypto/bcrypt` dependency
+- `POST /auth/register` endpoint — validates email uniqueness, hashes password with bcrypt cost 12, creates user, sets JWT cookie; returns `{ userId, email }`
+- `POST /auth/login` updated to use `bcrypt.CompareHashAndPassword` instead of `DEV_PASSWORD` env var check; `DEV_PASSWORD` fallback removed
+- `/register` page — form: display name, email, password, confirm password; client-side validation (matching passwords, min 8 chars); success → redirect to `/gyms`
+- AppNav "Sign In" pill adds "Sign Up →" secondary link for logged-out visitors
+- Seed users get a hashed version of `betadraft_dev` as their password (re-runnable migration adds it only if `password_hash = ''`)
+- **Dependency:** Phase 13 (AppNav for Sign Up entry point). Observable: working sign-up page; login no longer accepts arbitrary passwords.
 
-### Phase 17 — Route Photos
-- Go API: `GET /api/storage/upload-url?key=<filename>` returns an S3 presigned PUT URL
-- Go API: `addRoutePhoto(routeId, photoUrl)` mutation; new `route_photos` table
-- Frontend (setter only): file picker on route detail → upload to S3 → mutation to record URL
-- Route detail page: photo carousel (basic `<img>` grid, no lib)
-- **Dependency:** Phase 11 (S3 credentials already wired), Phase 14 (public route detail).
+### Phase 17 — Public Route Viewer & Sharing
+The 3D render IS the shareable artifact — no photos, no flat images. A URL opens directly into the interactive 3D view.
+- `/gyms/[gymId]/walls/[wallId]/routes/[routeId]` — auth cookie no longer required to view; tick logging still requires login
+- `route(id)` GraphQL resolver joins `users` table to return `setter { displayName }` (`Setter` type with `displayName: String!`)
+- Route info panel (overlaid on the 3D view) shows setter display name and formatted set date
+- QR code component (`<QRCode url={string} />`) — pure JS `<canvas>` renderer, no external lib; QR encodes the route's full URL so scanning it opens the 3D view directly on any device
+- "Copy link" button (`navigator.clipboard.writeText`) — ✓ flash for 2 s; the copied URL opens the interactive viewer
+- **Dependency:** Phase 15 (wall-scoped route URLs), Phase 16 (displayName from real accounts). Observable: scannable QR on every route; no login needed to view the 3D wall.
 
-### Phase 18 — Performance & Production Polish
-- Error boundary wrapping `<WallViewer>` — fallback card if Three.js crashes or GLB 404s
-- Loading skeletons for route list and detail (CSS animation, no lib)
-- Optimistic UI for tick logging — tick appears immediately, reverts on API error
-- Proper `/404` and `/error` Next.js pages
-- `next build` bundle analysis; identify and lazy-load any chunks > 200 kB
-- **Dependency:** All prior web phases.
+### Phase 18 — User Profile + Tick History
+Climbers can track their progress and see their grade progression over time.
+- `/profile` page (auth-gated) — displays: avatar initials circle, display name, email, member-since date
+- Edit display name: inline form on profile page → `updateUser(displayName)` mutation + resolver (`UPDATE users SET display_name = $1 WHERE id = $2`)
+- Tick history table: paginated (20 per page), columns: route name (linked), gym, grade badge, date, attempts
+- Grade histogram: inline SVG bar chart — one bar per V-grade in the user's tick history, height proportional to send count
+- First-send per grade: small timeline list below the histogram ("First V3: Jan 12 · First V5: Mar 4")
+- **Dependency:** Phase 16 (real user accounts), Phase 10 (ticks in DB). Observable: full profile page with stats.
 
-### Phase 19 — Mobile App (Expo)  *(deferred)*
-Previously Phase 12; delayed until web app is fully production-ready.
-- Wire up Expo entry point (`apps/mobile/src/`) with expo-router
-- Route list screen using the shared `api-client` and `types`
-- Read-only WallViewer via `expo-gl` + `@react-three/fiber` (Expo config)
-- **Dependency:** Phases 8 + 10 + full web feature parity.
+### Phase 19 — Setter Dashboard + Gym Management
+Setters get a management hub; multi-setter gyms are explicitly modelled.
+- DB: `gym_setters` join table — `gym_id UUID, user_id UUID, role TEXT CHECK (role IN ('owner','setter'))`, unique on `(gym_id, user_id)`; migration `004_gym_setters.sql`; seed data assigns seed setter as owner of Vertical World
+- Go API: `gymRole(gymId: ID!): String` query — returns the calling user's role at a gym (null if not a setter); `inviteSetter(gymId: ID!, email: String!): Boolean!` mutation (owner only) — looks up user by email and inserts into `gym_setters`
+- `/gyms/[gymId]/dashboard` (setter-only, auth + role gated) — route count by grade (SVG bar chart), active/archived summary cards, recent activity feed (last 10 route creates/archives)
+- Setter nav: when a logged-in setter visits `/gyms/[gymId]`, a "Dashboard →" tab appears in the gym detail header
+- `authContextMiddleware` already injects JWT claims; resolvers read `auth.UserFromContext` to verify gym membership before write operations
+- **Dependency:** Phase 16 (real accounts), Phase 15 (gym-scoped URLs). Observable: dashboard with charts; setter-only tab on gym pages.
+
+### Phase 20 — Isolated 3D Route View
+A distraction-free, full-screen 3D view dedicated to a single route — the platform's primary viewing surface, replacing the concept of route photos entirely.
+- `/gyms/[gymId]/walls/[wallId]/routes/[routeId]/view` — dedicated clean-view page: full-screen R3F canvas, no panel overlay, no nav bar; only the selected route's holds rendered on the wall mesh
+- Camera auto-positions on load: computes the bounding box centroid of the route's holds and positions the camera to frame them at a comfortable distance with a slight upward angle
+- Minimal floating chrome: route name + grade badge pinned top-left (semi-transparent); back-arrow top-right; hold-type colour legend bottom-left — all fade after 3 s of inactivity, reappear on mouse/touch
+- Hold type filter toggle: small pill row (Start · Hand · Foot · Finish) — tap to show/hide hold types independently
+- "View in 3D" button on the route detail info panel navigates to this page; same URL is the QR code target from Phase 17
+- OrbitControls remain fully active (orbit, zoom, pan); double-tap/double-click resets to the auto-frame position
+- **Dependency:** Phase 15 (wall-scoped route URLs + wall meshes), Phase 14 (WallViewer `readOnly` prop). Observable: clean immersive 3D route view; scannable QR opens it directly.
+
+### Phase 21 — Performance & Production Polish
+Harden the frontend for real users: graceful errors, smooth loading, lean bundle.
+- Error boundary component wrapping `<WallViewer>` — catches Three.js / WebGL crashes; shows a "3D view unavailable" fallback card with a reload button
+- Loading skeletons for `/gyms`, `/gyms/[id]`, and route list/detail — CSS pulse animation (`@keyframes pulse`), no lib, matches actual layout dimensions to eliminate layout shift
+- Optimistic UI for tick logging — tick appears immediately in the UI and reverts with an error toast if the mutation fails
+- Proper `not-found.tsx` and `error.tsx` pages (Next.js 14 App Router conventions) with consistent dark-theme styling and "Back to Gyms" link
+- `next build` + `@next/bundle-analyzer` pass; identify and lazy-load any JS chunks > 200 kB (primary target: Three.js / R3F, which should already be dynamic-imported)
+- **Dependency:** All prior web phases. Observable: smooth loading states; no blank screens on error.
+
+### Phase 22 — Mobile App (Expo)  *(deferred)*
+Delayed until web app is fully production-ready (all Phases 13–21 complete).
+- Wire up Expo entry point (`apps/mobile/src/`) with `expo-router` v3
+- Tab navigator: Find a Gym, My Ticks, Profile
+- Route list screen + route detail screen using shared `@betadraft3d/api-client` and `@betadraft3d/types`
+- Read-only WallViewer via `expo-gl` + `@react-three/fiber` native renderer
+- Auth flow: login + register screens matching the web design language
+- **Dependency:** Phases 8 + 10 + 16 + full web feature parity.
 
 ---
 
 ## 4. Context Ledger — Status Matrix
 
-**Last Structural Change:** 2026-07-06 — Phase 11 complete. Tick logging user flow added. `/routes` list page (`apps/web/src/app/routes/page.tsx`): fetches `routes(gymId)`, grade-colored badges, hold counts, dates, links to detail. `/routes/[id]` detail page (`apps/web/src/app/routes/[id]/page.tsx`): full-viewport read-only WallViewer (no `onHoldPlaced`), info panel overlay (top-right) with grade badge, hold type breakdown, tick form (attempts 1–5 selector, confirm button, success/error state); checks `/api/auth/me` on mount — shows "Sign in to log a tick" link when unauthenticated. `logTick(routeId, userId, attempts)` mutation wired. StatusPanel updated to Phase 10 / 2026-07-05. Next: Phase 12 — Route Lifecycle Management.
+**Last Structural Change:** 2026-07-07 — Phase 12 complete. Tick logging user flow added. `/routes` list page (`apps/web/src/app/routes/page.tsx`): fetches `routes(gymId)`, grade-colored badges, hold counts, dates, links to detail. `/routes/[id]` detail page (`apps/web/src/app/routes/[id]/page.tsx`): full-viewport read-only WallViewer (no `onHoldPlaced`), info panel overlay (top-right) with grade badge, hold type breakdown, tick form (attempts 1–5 selector, confirm button, success/error state); checks `/api/auth/me` on mount — shows "Sign in to log a tick" link when unauthenticated. `logTick(routeId, userId, attempts)` mutation wired. StatusPanel updated to Phase 10 / 2026-07-05. Next: Phase 13 — Hold Visualization Enhancement.
 **Blockers:** None.
+
+### Pull Request Process
+After each phase completes, a GitHub PR description is provided as a text response alongside the normal summary. No PR files are stored in the repository.
 
 ### Known Quirks
 - `npm install` requires `--legacy-peer-deps` — Expo's react-navigation packages have unresolved peer dep conflicts with react-native-screens under npm (pnpm resolves this automatically).
@@ -194,7 +246,7 @@ Previously Phase 12; delayed until web app is fully production-ready.
 - gqlgen was upgraded from v0.17.49 → v0.17.93 on first use — `golang.org/x/tools@v0.22.0` (bundled with .49) has an `invalid array length` compile error under Go 1.26. Pin gqlgen at v0.17.93 or higher.
 - To regenerate GraphQL boilerplate after schema changes: `cd services/core-api && go run github.com/99designs/gqlgen generate`.
 - **JWT secret sync:** `BETADRAFT_JWT_SECRET` must match between Go API and Next.js middleware. Both default to `betadraft_dev_secret_change_in_production_now!!`. In production, set via environment config on both services.
-- **Post-Phase 15 re-read (one time):** Before Phase 16, do a full source re-read to reconcile blueprint with code state. This is a single scheduled checkpoint — do not repeat unless explicitly requested.
+- **Post-Phase 15 re-read (one time):** Before Phase 16 (Real Auth), do a full source re-read to reconcile blueprint with code state. This is a single scheduled checkpoint — do not repeat unless explicitly requested.
 
 | Component | Type | Status |
 |---|---|---|
@@ -276,32 +328,72 @@ Previously Phase 12; delayed until web app is fully production-ready.
 | `internal/graph/schema.resolvers.go` — `UpdateWallMesh` resolver (`UPDATE walls SET mesh_url`) | Resolver | [Completed] |
 | `internal/graph/resolvers_helpers.go` — extracted `wallsForGym`/`holdsForRoute` (gqlgen hygiene) | Refactor | [Completed] |
 | **— Phase 12: Route Lifecycle Management —** | | |
-| DB `status` column on routes; `updateRoute`/`archiveRoute` mutations | Feature | [Not Started] |
-| Route list filtered to `status = active` by default | Feature | [Not Started] |
-| Route detail: Edit / Archive controls (setter-only, auth-gated) | UI | [Not Started] |
-| **— Phase 13: Hold Visualization Enhancement —** | | |
-| Hold sequence number labels on HoldMarker | Feature | [Not Started] |
-| Route path `<Line>` connecting holds in order | Feature | [Not Started] |
-| Hold click info tooltip in view mode | Feature | [Not Started] |
-| WallViewer `readOnly` prop | Feature | [Not Started] |
-| **— Phase 14: Public Route Viewer & Sharing —** | | |
-| `/routes/[id]` fully public (no auth required) | Feature | [Not Started] |
-| Route page: setter display name, grade badge, set date | UI | [Not Started] |
-| QR code component (pure JS, data-URL) | Feature | [Not Started] |
-| `route(id)` resolver joins users for `setter.displayName` | Feature | [Not Started] |
-| **— Phase 15: Gym Dashboard + Route Search —** | | |
-| `/gym` dashboard: grade histogram (SVG), activity feed | Page | [Not Started] |
-| Route list grade/setter/status filter args (Go API + UI) | Feature | [Not Started] |
+| `internal/db/schema.sql` — `status` column added to routes | Schema | [Completed] |
+| `internal/db/migrations/001_route_status.sql` — ALTER TABLE for existing dev DB | Migration | [Completed] |
+| `schema.graphql` — `status: String!` on Route; `updateRoute`/`archiveRoute` mutations; `UpdateRouteInput` | Schema | [Completed] |
+| `internal/auth/auth.go` — `WithUser` / `UserFromContext` context helpers | Feature | [Completed] |
+| `cmd/server/main.go` — `authContextMiddleware` injects JWT claims into GraphQL context | Middleware | [Completed] |
+| `schema.resolvers.go` — `UpdateRoute` / `ArchiveRoute` (ownership-checked via context); `Routes` filters to `status = 'active'` | Resolver | [Completed] |
+| `apps/web/src/app/routes/[id]/page.tsx` — Edit form + Archive confirm for owning setter; Archived badge | UI | [Completed] |
+| **— Phase 13: App Shell + Global Navigation —** | | |
+| `<AppNav>` component — logo, nav links, auth state pill | UI | [Not Started] |
+| `layout.tsx` updated to render `<AppNav>` globally | Config | [Not Started] |
+| `useAuth()` hook — single `/api/auth/me` fetch, module-level cache | Hook | [Not Started] |
+| `src/app/theme.ts` — shared colour + spacing token file | Config | [Not Started] |
+| **— Phase 14: Hold Visualization Enhancement —** | | |
+| Hold sequence number `<Text>` sprite on each HoldMarker | Feature | [Not Started] |
+| Route path `<Line>` (drei) connecting holds in order | Feature | [Not Started] |
+| Hold click info card (type, sequence, coordinates) | UI | [Not Started] |
+| WallViewer explicit `readOnly: boolean` prop | Feature | [Not Started] |
+| **— Phase 15: Gym Finder + Wall-Scoped Routes —** | | |
+| DB `city TEXT` on gyms; migration `002_gym_city.sql` | Schema | [Not Started] |
+| DB `wall_id UUID FK` on routes; migration `002b_route_wall.sql` | Schema | [Not Started] |
+| API `Gym.city`, `Wall.routeCount`, `Route.wallId`, `createRoute.wallId` | Schema | [Not Started] |
+| `/gyms` page — curated gym card grid (name, city, wall count) | Page | [Not Started] |
+| `/gyms/[gymId]` page — wall cards with route counts + "View Wall" | Page | [Not Started] |
+| `/gyms/[gymId]/walls/[wallId]` page — full-screen 3D wall viewer + route list | Page | [Not Started] |
+| `/gyms/[gymId]/walls/[wallId]/routes/[routeId]` page — route detail on wall | Page | [Not Started] |
+| Replace `DEV_GYM_ID` hardcoding; setter `SetterPanel` wall selector | Refactor | [Not Started] |
 | **⬆ ONE-TIME RE-READ after Phase 15 before Phase 16** | Checkpoint | [Not Started] |
-| **— Phase 16: User Profile + Tick History —** | | |
-| `/profile` page: tick log, grade histogram, progression ladder | Page | [Not Started] |
-| **— Phase 17: Route Photos —** | | |
-| S3 presigned upload URL endpoint; `route_photos` table | Feature | [Not Started] |
-| Photo picker (setter) + carousel (public) on route detail | UI | [Not Started] |
-| **— Phase 18: Performance & Production Polish —** | | |
-| Error boundary for WallViewer | Feature | [Not Started] |
-| Loading skeletons (route list + detail) | UI | [Not Started] |
-| Optimistic UI for tick logging | Feature | [Not Started] |
-| `/404` + `/error` Next.js pages | Pages | [Not Started] |
-| **— Phase 19: Mobile App (deferred) —** | | |
-| `apps/mobile/src/` expo-router entry + screens | Expo App | [Not Started] |
+| **— Phase 16: Real Auth (Registration + bcrypt) —** | | |
+| DB `password_hash TEXT` on users; migration `003_user_password.sql` | Schema | [Not Started] |
+| `golang.org/x/crypto/bcrypt` added to `go.mod` | Dependency | [Not Started] |
+| `POST /auth/register` endpoint | Route | [Not Started] |
+| `POST /auth/login` updated to bcrypt comparison | Feature | [Not Started] |
+| `/register` page — display name, email, password form | Page | [Not Started] |
+| AppNav "Sign Up →" link for logged-out users | UI | [Not Started] |
+| **— Phase 17: Public Route Viewer & Sharing —** | | |
+| Wall-scoped route URL — no auth required to view | Feature | [Not Started] |
+| `route(id)` resolver joins users → `setter { displayName }` | Resolver | [Not Started] |
+| Route info panel: setter display name + formatted date | UI | [Not Started] |
+| `<QRCode>` — pure JS canvas renderer; encodes 3D view URL | Feature | [Not Started] |
+| "Copy link" button (navigator.clipboard + ✓ flash) | UI | [Not Started] |
+| **— Phase 18: User Profile + Tick History —** | | |
+| `/profile` page — avatar initials, name, email, member since | Page | [Not Started] |
+| Edit display name form → `updateUser` mutation + resolver | Feature | [Not Started] |
+| Tick history table — paginated 20/page, linked route names | UI | [Not Started] |
+| Grade histogram — inline SVG bar chart (send count per V-grade) | UI | [Not Started] |
+| First-send timeline per grade | UI | [Not Started] |
+| **— Phase 19: Setter Dashboard + Gym Management —** | | |
+| DB `gym_setters` join table; migration `004_gym_setters.sql` | Schema | [Not Started] |
+| `gymRole(gymId)` query + `inviteSetter(gymId, email)` mutation | Schema | [Not Started] |
+| `/gyms/[gymId]/dashboard` — grade bar chart, summary cards, activity feed | Page | [Not Started] |
+| "Dashboard →" tab on gym detail for authenticated setters | UI | [Not Started] |
+| **— Phase 20: Isolated 3D Route View —** | | |
+| `/…/routes/[routeId]/view` — full-screen clean 3D view page | Page | [Not Started] |
+| Camera auto-frame: bounding box centroid of route holds | Feature | [Not Started] |
+| Fade-out chrome (name, grade, legend) after 3 s inactivity | UI | [Not Started] |
+| Hold type filter toggles (Start / Hand / Foot / Finish pills) | UI | [Not Started] |
+| Double-click/tap to reset camera to auto-frame position | Feature | [Not Started] |
+| "View in 3D" button on route detail panel → navigates to view page | UI | [Not Started] |
+| **— Phase 21: Performance & Production Polish —** | | |
+| Error boundary wrapping `<WallViewer>` | Feature | [Not Started] |
+| Loading skeletons for gym list, gym detail, route list, route detail | UI | [Not Started] |
+| Optimistic UI for tick logging (instant feedback + revert on error) | Feature | [Not Started] |
+| `not-found.tsx` + `error.tsx` App Router pages | Pages | [Not Started] |
+| Bundle analysis (`@next/bundle-analyzer`); lazy-load chunks > 200 kB | Perf | [Not Started] |
+| **— Phase 22: Mobile App (deferred) —** | | |
+| `apps/mobile/src/` expo-router v3 entry + tab navigator | Expo App | [Not Started] |
+| Route list + detail screens using shared `api-client`/`types` | Feature | [Not Started] |
+| Read-only WallViewer via `expo-gl` + R3F native | Feature | [Not Started] |
+| Auth screens (login + register) | Feature | [Not Started] |
