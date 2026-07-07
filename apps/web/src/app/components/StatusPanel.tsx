@@ -31,8 +31,12 @@ const STATUS_ITEMS: { label: string; done: boolean }[] = [
   // Phase 11: mesh-processor S3
   { label: 'mesh-processor .ply support + S3 upload', done: true },
   { label: 'updateWallMesh mutation + resolver', done: true },
+  // Phase 12: Route lifecycle
+  { label: 'status column + migration SQL', done: true },
+  { label: 'updateRoute / archiveRoute mutations', done: true },
+  { label: 'Setter Edit + Archive controls on detail', done: true },
   // Upcoming
-  { label: 'Phase 12: Route lifecycle mgmt', done: false },
+  { label: 'Phase 13: Hold visualization', done: false },
 ];
 
 const TYPE_LABEL: Record<Hold['type'], string> = {
@@ -90,7 +94,7 @@ export default function StatusPanel({ holds }: Props) {
           BetaDraft3D
         </div>
         <div style={{ color: '#6b7280', fontSize: 11, marginTop: 3 }}>
-          Phase 11 &nbsp;·&nbsp; 2026-07-06
+          Phase 12 &nbsp;·&nbsp; 2026-07-07
         </div>
         <div style={{ marginTop: 8, height: 4, background: 'rgba(255,255,255,0.06)', borderRadius: 2 }}>
           <div

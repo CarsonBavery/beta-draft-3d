@@ -7,9 +7,23 @@ package graph
 
 import (
 	"context"
+	"errors"
 
+	"github.com/betadraft3d/core-api/internal/auth"
 	"github.com/betadraft3d/core-api/internal/graph/model"
 )
+
+// ── helpers ───────────────────────────────────────────────────────────────────
+
+const routeColumns = `id::text, gym_id::text, setter_id::text, name, grade, status, created_at::text`
+
+func scanRoute(rt *model.Route, row interface {
+	Scan(...any) error
+}) error {
+	return row.Scan(&rt.ID, &rt.GymID, &rt.SetterID, &rt.Name, &rt.Grade, &rt.Status, &rt.CreatedAt)
+}
+
+// ── mutations ─────────────────────────────────────────────────────────────────
 
 // CreateRoute is the resolver for the createRoute field.
 func (r *mutationResolver) CreateRoute(ctx context.Context, input model.CreateRouteInput) (*model.Route, error) {
@@ -17,9 +31,9 @@ func (r *mutationResolver) CreateRoute(ctx context.Context, input model.CreateRo
 	err := r.DB.QueryRow(ctx,
 		`INSERT INTO routes (gym_id, setter_id, name, grade)
 		 VALUES ($1, $2, $3, $4)
-		 RETURNING id::text, gym_id::text, setter_id::text, name, grade, created_at::text`,
+		 RETURNING `+routeColumns,
 		input.GymID, input.SetterID, input.Name, input.Grade,
-	).Scan(&rt.ID, &rt.GymID, &rt.SetterID, &rt.Name, &rt.Grade, &rt.CreatedAt)
+	).Scan(&rt.ID, &rt.GymID, &rt.SetterID, &rt.Name, &rt.Grade, &rt.Status, &rt.CreatedAt)
 	return rt, err
 }
 
@@ -63,6 +77,48 @@ func (r *mutationResolver) UpdateWallMesh(ctx context.Context, wallID string, me
 	return w, err
 }
 
+// UpdateRoute is the resolver for the updateRoute field.
+func (r *mutationResolver) UpdateRoute(ctx context.Context, input model.UpdateRouteInput) (*model.Route, error) {
+	user := auth.UserFromContext(ctx)
+	if user == nil {
+		return nil, errors.New("unauthorized")
+	}
+	rt := &model.Route{}
+	err := r.DB.QueryRow(ctx,
+		`UPDATE routes SET name = $1, grade = $2
+		 WHERE id = $3 AND setter_id = $4
+		 RETURNING `+routeColumns,
+		input.Name, input.Grade, input.ID, user.UserID,
+	).Scan(&rt.ID, &rt.GymID, &rt.SetterID, &rt.Name, &rt.Grade, &rt.Status, &rt.CreatedAt)
+	if err != nil {
+		return nil, errors.New("route not found or unauthorized")
+	}
+	rt.Holds, err = holdsForRoute(ctx, r.DB, rt.ID)
+	return rt, err
+}
+
+// ArchiveRoute is the resolver for the archiveRoute field.
+func (r *mutationResolver) ArchiveRoute(ctx context.Context, id string) (*model.Route, error) {
+	user := auth.UserFromContext(ctx)
+	if user == nil {
+		return nil, errors.New("unauthorized")
+	}
+	rt := &model.Route{}
+	err := r.DB.QueryRow(ctx,
+		`UPDATE routes SET status = 'archived'
+		 WHERE id = $1 AND setter_id = $2
+		 RETURNING `+routeColumns,
+		id, user.UserID,
+	).Scan(&rt.ID, &rt.GymID, &rt.SetterID, &rt.Name, &rt.Grade, &rt.Status, &rt.CreatedAt)
+	if err != nil {
+		return nil, errors.New("route not found or unauthorized")
+	}
+	rt.Holds, err = holdsForRoute(ctx, r.DB, rt.ID)
+	return rt, err
+}
+
+// ── queries ───────────────────────────────────────────────────────────────────
+
 // Gyms is the resolver for the gyms field.
 func (r *queryResolver) Gyms(ctx context.Context) ([]*model.Gym, error) {
 	rows, err := r.DB.Query(ctx, `SELECT id::text, name FROM gyms ORDER BY name`)
@@ -98,11 +154,11 @@ func (r *queryResolver) Gym(ctx context.Context, id string) (*model.Gym, error) 
 	return g, err
 }
 
-// Routes is the resolver for the routes field.
+// Routes is the resolver for the routes field. Only returns active routes.
 func (r *queryResolver) Routes(ctx context.Context, gymID string) ([]*model.Route, error) {
 	rows, err := r.DB.Query(ctx,
-		`SELECT id::text, gym_id::text, setter_id::text, name, grade, created_at::text
-		   FROM routes WHERE gym_id = $1 ORDER BY created_at DESC`, gymID)
+		`SELECT `+routeColumns+`
+		   FROM routes WHERE gym_id = $1 AND status = 'active' ORDER BY created_at DESC`, gymID)
 	if err != nil {
 		return nil, err
 	}
@@ -111,7 +167,7 @@ func (r *queryResolver) Routes(ctx context.Context, gymID string) ([]*model.Rout
 	var routes []*model.Route
 	for rows.Next() {
 		rt := &model.Route{}
-		if err := rows.Scan(&rt.ID, &rt.GymID, &rt.SetterID, &rt.Name, &rt.Grade, &rt.CreatedAt); err != nil {
+		if err := rows.Scan(&rt.ID, &rt.GymID, &rt.SetterID, &rt.Name, &rt.Grade, &rt.Status, &rt.CreatedAt); err != nil {
 			return nil, err
 		}
 		rt.Holds, err = holdsForRoute(ctx, r.DB, rt.ID)
@@ -123,19 +179,20 @@ func (r *queryResolver) Routes(ctx context.Context, gymID string) ([]*model.Rout
 	return routes, rows.Err()
 }
 
-// Route is the resolver for the route field.
+// Route is the resolver for the route field. Returns regardless of status (detail page shows archived to setter).
 func (r *queryResolver) Route(ctx context.Context, id string) (*model.Route, error) {
 	rt := &model.Route{}
 	err := r.DB.QueryRow(ctx,
-		`SELECT id::text, gym_id::text, setter_id::text, name, grade, created_at::text
-		   FROM routes WHERE id = $1`, id).
-		Scan(&rt.ID, &rt.GymID, &rt.SetterID, &rt.Name, &rt.Grade, &rt.CreatedAt)
+		`SELECT `+routeColumns+` FROM routes WHERE id = $1`, id).
+		Scan(&rt.ID, &rt.GymID, &rt.SetterID, &rt.Name, &rt.Grade, &rt.Status, &rt.CreatedAt)
 	if err != nil {
 		return nil, err
 	}
 	rt.Holds, err = holdsForRoute(ctx, r.DB, rt.ID)
 	return rt, err
 }
+
+// ── resolver wiring ───────────────────────────────────────────────────────────
 
 // Mutation returns MutationResolver implementation.
 func (r *Resolver) Mutation() MutationResolver { return &mutationResolver{r} }
@@ -147,5 +204,3 @@ type (
 	mutationResolver struct{ *Resolver }
 	queryResolver    struct{ *Resolver }
 )
-
-

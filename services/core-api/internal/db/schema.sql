@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS routes (
     setter_id  UUID NOT NULL REFERENCES users(id),
     name       TEXT NOT NULL,
     grade      TEXT NOT NULL,
+    status     TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('draft', 'active', 'archived')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
