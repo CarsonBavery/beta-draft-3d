@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import type { Hold } from '@betadraft3d/types';
-import type { AuthUser } from './DevHUD';
+import type { AuthUser } from '../hooks/useAuth';
 
 const HOLD_TYPES: { type: Hold['type']; label: string; color: string }[] = [
   { type: 'start',  label: 'Start',  color: '#22c55e' },

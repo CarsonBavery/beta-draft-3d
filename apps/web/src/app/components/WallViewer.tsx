@@ -70,7 +70,7 @@ export default function WallViewer({ meshUrl, holds = [], onHoldPlaced }: Props)
   return (
     <Canvas
       camera={{ position: [0, 2, 10], fov: 50 }}
-      style={{ width: '100%', height: '100vh' }}
+      style={{ width: '100%', height: '100%' }}
     >
       <ambientLight intensity={0.4} />
       <directionalLight position={[5, 10, 5]} intensity={1.2} castShadow />

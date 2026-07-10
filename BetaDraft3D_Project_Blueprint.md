@@ -232,7 +232,7 @@ Delayed until web app is fully production-ready (all Phases 13–21 complete).
 
 ## 4. Context Ledger — Status Matrix
 
-**Last Structural Change:** 2026-07-07 — Phase 12 complete. Tick logging user flow added. `/routes` list page (`apps/web/src/app/routes/page.tsx`): fetches `routes(gymId)`, grade-colored badges, hold counts, dates, links to detail. `/routes/[id]` detail page (`apps/web/src/app/routes/[id]/page.tsx`): full-viewport read-only WallViewer (no `onHoldPlaced`), info panel overlay (top-right) with grade badge, hold type breakdown, tick form (attempts 1–5 selector, confirm button, success/error state); checks `/api/auth/me` on mount — shows "Sign in to log a tick" link when unauthenticated. `logTick(routeId, userId, attempts)` mutation wired. StatusPanel updated to Phase 10 / 2026-07-05. Next: Phase 13 — Hold Visualization Enhancement.
+**Last Structural Change:** 2026-07-09 — Phase 13 complete. App shell established. `src/app/theme.ts`: `NAV_H=48`, `COLORS`, `FONT`, `RADIUS` token constants. `src/app/hooks/useAuth.ts`: module-level cached auth hook (`useAuth()` + `invalidateAuth()`) — single `/api/auth/me` fetch shared across all mounted components. `src/app/components/AppNav.tsx`: sticky top bar with BetaDraft3D logo (links to `/`), Routes nav link (active state via `usePathname`), auth state pill (email + Sign out when logged in; Sign In button when logged out); returns null on `/login`/`/register` so auth pages render full-screen without nav. `layout.tsx` updated to render `<AppNav>` globally. `globals.css`: removed `overflow: hidden` — pages now scroll normally. `WallViewer.tsx` canvas changed from `height: 100vh` to `height: 100%` — container controls height. `DevHUD.tsx` container changed to `height: calc(100vh - 48px)` and uses `useAuth()` + `invalidateAuth()` instead of a local auth fetch. `routes/[id]/page.tsx` likewise uses `useAuth()`, heights adjusted to `calc(100vh - 48px)`. `login/page.tsx` calls `invalidateAuth()` on successful login so AppNav updates immediately on navigation. `SetterPanel.tsx` import of `AuthUser` updated from `./DevHUD` → `../hooks/useAuth`. Next: Phase 14 — Hold Visualization Enhancement.
 **Blockers:** None.
 
 ### Pull Request Process
@@ -336,10 +336,10 @@ After each phase completes, a GitHub PR description is provided as a text respon
 | `schema.resolvers.go` — `UpdateRoute` / `ArchiveRoute` (ownership-checked via context); `Routes` filters to `status = 'active'` | Resolver | [Completed] |
 | `apps/web/src/app/routes/[id]/page.tsx` — Edit form + Archive confirm for owning setter; Archived badge | UI | [Completed] |
 | **— Phase 13: App Shell + Global Navigation —** | | |
-| `<AppNav>` component — logo, nav links, auth state pill | UI | [Not Started] |
-| `layout.tsx` updated to render `<AppNav>` globally | Config | [Not Started] |
-| `useAuth()` hook — single `/api/auth/me` fetch, module-level cache | Hook | [Not Started] |
-| `src/app/theme.ts` — shared colour + spacing token file | Config | [Not Started] |
+| `<AppNav>` component — logo, nav links, auth state pill | UI | [Completed] |
+| `layout.tsx` updated to render `<AppNav>` globally | Config | [Completed] |
+| `useAuth()` hook — single `/api/auth/me` fetch, module-level cache | Hook | [Completed] |
+| `src/app/theme.ts` — shared colour + spacing token file | Config | [Completed] |
 | **— Phase 14: Hold Visualization Enhancement —** | | |
 | Hold sequence number `<Text>` sprite on each HoldMarker | Feature | [Not Started] |
 | Route path `<Line>` (drei) connecting holds in order | Feature | [Not Started] |
