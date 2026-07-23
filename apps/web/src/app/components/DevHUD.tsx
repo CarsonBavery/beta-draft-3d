@@ -6,6 +6,8 @@ import { apiClient, gql } from '@betadraft3d/api-client';
 import type { Hold, Vector3D } from '@betadraft3d/types';
 import StatusPanel from './StatusPanel';
 import SetterPanel from './SetterPanel';
+import { useAuth, invalidateAuth } from '../hooks/useAuth';
+import { NAV_H } from '../theme';
 
 const WallViewer = dynamic(() => import('./WallViewer'), { ssr: false });
 
@@ -52,25 +54,19 @@ interface PlaceHoldResult {
   };
 }
 
-export interface AuthUser { userId: string; email: string }
-interface ActiveRoute   { id: string; name: string; grade: string }
+interface ActiveRoute { id: string; name: string; grade: string }
 
 export default function DevHUD() {
+  const user = useAuth();
+
   const [holds, setHolds]             = useState<Hold[]>([]);
   const [meshUrl, setMeshUrl]         = useState<string | undefined>(undefined);
   const [mode, setMode]               = useState<'view' | 'set'>('view');
   const [holdType, setHoldType]       = useState<Hold['type']>('hand');
   const [activeRoute, setActiveRoute] = useState<ActiveRoute | null>(null);
   const [creating, setCreating]       = useState(false);
-  const [user, setUser]               = useState<AuthUser | null>(null);
 
   useEffect(() => {
-    // Resolve current user from the auth cookie (set on login).
-    fetch('/api/auth/me', { credentials: 'include' })
-      .then(r => r.ok ? r.json() : null)
-      .then((data: AuthUser | null) => { if (data) setUser(data); })
-      .catch(() => {});
-
     // Resolve wall mesh URL from the API.
     apiClient
       .request<MeshQueryResult>(MESH_QUERY)
@@ -125,7 +121,7 @@ export default function DevHUD() {
 
   async function handleLogout() {
     await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
-    setUser(null);
+    invalidateAuth();
     setMode('view');
     setActiveRoute(null);
     setHolds([]);
@@ -134,7 +130,7 @@ export default function DevHUD() {
   const interactive = mode === 'set' && activeRoute !== null;
 
   return (
-    <div style={{ position: 'relative', width: '100vw', height: '100vh' }}>
+    <div style={{ position: 'relative', width: '100%', height: `calc(100vh - ${NAV_H}px)` }}>
       <WallViewer
         meshUrl={meshUrl}
         holds={holds}

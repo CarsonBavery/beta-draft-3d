@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { invalidateAuth } from '../hooks/useAuth';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -24,8 +25,8 @@ export default function LoginPage() {
         setError('Invalid credentials.');
         return;
       }
+      invalidateAuth();
       router.push('/');
-      router.refresh();
     } catch {
       setError('Could not reach the API — is the Go server running on :8080?');
     } finally {

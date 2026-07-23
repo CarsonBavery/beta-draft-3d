@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { apiClient, gql } from '@betadraft3d/api-client';
 import type { Hold } from '@betadraft3d/types';
+import { useAuth } from '../../hooks/useAuth';
+import { NAV_H } from '../../theme';
 
 const WallViewer = dynamic(() => import('../../components/WallViewer'), { ssr: false });
 
@@ -51,8 +53,6 @@ interface RouteData {
   holds: Hold[];
 }
 
-interface AuthUser { userId: string; email: string }
-
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
 function gradeColor(grade: string): string {
@@ -73,10 +73,10 @@ const TYPE_LABEL: Record<Hold['type'], string> = {
 export default function RouteDetailPage({ params }: { params: { id: string } }) {
   const { id } = params;
   const router = useRouter();
+  const user   = useAuth();
 
   const [route, setRoute]     = useState<RouteData | null>(null);
   const [meshUrl, setMeshUrl] = useState<string | undefined>(undefined);
-  const [user, setUser]       = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState('');
 
@@ -96,11 +96,6 @@ export default function RouteDetailPage({ params }: { params: { id: string } }) 
   const [archiveState, setArchiveState]     = useState<'idle' | 'saving' | 'error'>('idle');
 
   useEffect(() => {
-    fetch('/api/auth/me', { credentials: 'include' })
-      .then(r => r.ok ? r.json() : null)
-      .then((data: AuthUser | null) => { if (data) setUser(data); })
-      .catch(() => {});
-
     Promise.all([
       apiClient.request<{ route: RouteData }>(ROUTE_QUERY, { id }),
       apiClient.request<{ gyms: { walls: { meshUrl: string }[] }[] }>(MESH_QUERY),
@@ -169,7 +164,7 @@ export default function RouteDetailPage({ params }: { params: { id: string } }) 
   );
 
   return (
-    <div style={{ position: 'relative', width: '100vw', height: '100vh' }}>
+    <div style={{ position: 'relative', width: '100%', height: `calc(100vh - ${NAV_H}px)` }}>
       <WallViewer meshUrl={meshUrl} holds={route.holds} />
 
       <div style={panelStyle}>
@@ -327,7 +322,7 @@ export default function RouteDetailPage({ params }: { params: { id: string } }) 
 
 const centerStyle: React.CSSProperties = {
   display: 'flex', flexDirection: 'column', alignItems: 'center',
-  justifyContent: 'center', height: '100vh', background: '#0d0d14',
+  justifyContent: 'center', height: `calc(100vh - ${NAV_H}px)`, background: '#0d0d14',
   fontFamily: "'Menlo', 'Consolas', monospace", color: '#e5e7eb',
 };
 

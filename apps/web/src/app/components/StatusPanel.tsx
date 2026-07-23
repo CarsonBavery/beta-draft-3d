@@ -35,8 +35,12 @@ const STATUS_ITEMS: { label: string; done: boolean }[] = [
   { label: 'status column + migration SQL', done: true },
   { label: 'updateRoute / archiveRoute mutations', done: true },
   { label: 'Setter Edit + Archive controls on detail', done: true },
+  // Phase 13: App Shell + Global Navigation
+  { label: 'AppNav — logo, links, auth pill', done: true },
+  { label: 'useAuth() hook — module-level cache', done: true },
+  { label: 'theme.ts — shared colour + spacing tokens', done: true },
   // Upcoming
-  { label: 'Phase 13: Hold visualization', done: false },
+  { label: 'Phase 14: Hold visualization', done: false },
 ];
 
 const TYPE_LABEL: Record<Hold['type'], string> = {
@@ -94,7 +98,7 @@ export default function StatusPanel({ holds }: Props) {
           BetaDraft3D
         </div>
         <div style={{ color: '#6b7280', fontSize: 11, marginTop: 3 }}>
-          Phase 12 &nbsp;·&nbsp; 2026-07-07
+          Phase 13 &nbsp;·&nbsp; 2026-07-09
         </div>
         <div style={{ marginTop: 8, height: 4, background: 'rgba(255,255,255,0.06)', borderRadius: 2 }}>
           <div
