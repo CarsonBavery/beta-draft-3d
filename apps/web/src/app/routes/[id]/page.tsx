@@ -165,7 +165,7 @@ export default function RouteDetailPage({ params }: { params: { id: string } }) 
 
   return (
     <div style={{ position: 'relative', width: '100%', height: `calc(100vh - ${NAV_H}px)` }}>
-      <WallViewer meshUrl={meshUrl} holds={route.holds} />
+      <WallViewer meshUrl={meshUrl} holds={route.holds} readOnly />
 
       <div style={panelStyle}>
         <Link href="/routes" style={backLink}>← Routes</Link>

@@ -134,7 +134,8 @@ export default function DevHUD() {
       <WallViewer
         meshUrl={meshUrl}
         holds={holds}
-        onHoldPlaced={interactive ? handleHoldPlaced : undefined}
+        onHoldPlaced={handleHoldPlaced}
+        readOnly={!interactive}
       />
       <SetterPanel
         mode={mode}
