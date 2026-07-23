@@ -232,7 +232,9 @@ Delayed until web app is fully production-ready (all Phases 13–21 complete).
 
 ## 4. Context Ledger — Status Matrix
 
-**Last Structural Change:** 2026-07-09 — Phase 13 complete. App shell established. `src/app/theme.ts`: `NAV_H=48`, `COLORS`, `FONT`, `RADIUS` token constants. `src/app/hooks/useAuth.ts`: module-level cached auth hook (`useAuth()` + `invalidateAuth()`) — single `/api/auth/me` fetch shared across all mounted components. `src/app/components/AppNav.tsx`: sticky top bar with BetaDraft3D logo (links to `/`), Routes nav link (active state via `usePathname`), auth state pill (email + Sign out when logged in; Sign In button when logged out); returns null on `/login`/`/register` so auth pages render full-screen without nav. `layout.tsx` updated to render `<AppNav>` globally. `globals.css`: removed `overflow: hidden` — pages now scroll normally. `WallViewer.tsx` canvas changed from `height: 100vh` to `height: 100%` — container controls height. `DevHUD.tsx` container changed to `height: calc(100vh - 48px)` and uses `useAuth()` + `invalidateAuth()` instead of a local auth fetch. `routes/[id]/page.tsx` likewise uses `useAuth()`, heights adjusted to `calc(100vh - 48px)`. `login/page.tsx` calls `invalidateAuth()` on successful login so AppNav updates immediately on navigation. `SetterPanel.tsx` import of `AuthUser` updated from `./DevHUD` → `../hooks/useAuth`. Next: Phase 14 — Hold Visualization Enhancement.
+**Last Structural Change:** 2026-07-23 — Phase 14 complete. Hold visualization enhanced. `HoldMarker.tsx`: wraps sphere in `<group>`, adds `index: number` + `onClick?: () => void` props; renders `<Text>` (drei/troika-three-text) at `[0, 0.14, 0]` above the sphere showing the 1-based sequence number; always `stopPropagation` on click so hold clicks never fire the wall placement handler. `WallViewer.tsx`: adds `readOnly?: boolean` prop — when true, wall click handlers are suppressed and hold clicks open the info card instead; renders `<Line>` (drei) connecting holds in placement order (`color="#94a3b8"`, `lineWidth=1.5`); wraps Canvas in a `position:relative` div so the DOM info card overlay can be absolutely positioned; `selectedHold` state drives a bottom-left card showing hold index, type (with colour dot), and XYZ coordinates; `FONT` token imported from `theme.ts`. `DevHUD.tsx`: changed from `onHoldPlaced={interactive ? fn : undefined}` to `readOnly={!interactive}`. `routes/[id]/page.tsx`: added `readOnly` prop to WallViewer. Next: Phase 15 — Gym Finder + Wall-Scoped Routes.
+
+**Last Structural Change (prev):** 2026-07-09 — Phase 13 complete. App shell established. `src/app/theme.ts`: `NAV_H=48`, `COLORS`, `FONT`, `RADIUS` token constants. `src/app/hooks/useAuth.ts`: module-level cached auth hook (`useAuth()` + `invalidateAuth()`) — single `/api/auth/me` fetch shared across all mounted components. `src/app/components/AppNav.tsx`: sticky top bar with BetaDraft3D logo (links to `/`), Routes nav link (active state via `usePathname`), auth state pill (email + Sign out when logged in; Sign In button when logged out); returns null on `/login`/`/register` so auth pages render full-screen without nav. `layout.tsx` updated to render `<AppNav>` globally. `globals.css`: removed `overflow: hidden` — pages now scroll normally. `WallViewer.tsx` canvas changed from `height: 100vh` to `height: 100%` — container controls height. `DevHUD.tsx` container changed to `height: calc(100vh - 48px)` and uses `useAuth()` + `invalidateAuth()` instead of a local auth fetch. `routes/[id]/page.tsx` likewise uses `useAuth()`, heights adjusted to `calc(100vh - 48px)`. `login/page.tsx` calls `invalidateAuth()` on successful login so AppNav updates immediately on navigation. `SetterPanel.tsx` import of `AuthUser` updated from `./DevHUD` → `../hooks/useAuth`. Next: Phase 14 — Hold Visualization Enhancement.
 **Blockers:** None.
 
 ### Pull Request Process
@@ -341,10 +343,10 @@ After each phase completes, a GitHub PR description is provided as a text respon
 | `useAuth()` hook — single `/api/auth/me` fetch, module-level cache | Hook | [Completed] |
 | `src/app/theme.ts` — shared colour + spacing token file | Config | [Completed] |
 | **— Phase 14: Hold Visualization Enhancement —** | | |
-| Hold sequence number `<Text>` sprite on each HoldMarker | Feature | [Not Started] |
-| Route path `<Line>` (drei) connecting holds in order | Feature | [Not Started] |
-| Hold click info card (type, sequence, coordinates) | UI | [Not Started] |
-| WallViewer explicit `readOnly: boolean` prop | Feature | [Not Started] |
+| Hold sequence number `<Text>` sprite on each HoldMarker | Feature | [Completed] |
+| Route path `<Line>` (drei) connecting holds in order | Feature | [Completed] |
+| Hold click info card (type, sequence, coordinates) | UI | [Completed] |
+| WallViewer explicit `readOnly: boolean` prop | Feature | [Completed] |
 | **— Phase 15: Gym Finder + Wall-Scoped Routes —** | | |
 | DB `city TEXT` on gyms; migration `002_gym_city.sql` | Schema | [Not Started] |
 | DB `wall_id UUID FK` on routes; migration `002b_route_wall.sql` | Schema | [Not Started] |
