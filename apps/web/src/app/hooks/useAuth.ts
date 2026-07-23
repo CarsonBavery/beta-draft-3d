@@ -15,10 +15,14 @@ function broadcast(user: AuthState) {
 }
 
 async function fetchAuth() {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 3000);
   try {
-    const r = await fetch('/api/auth/me', { credentials: 'include' });
+    const r = await fetch('/api/auth/me', { credentials: 'include', signal: controller.signal });
+    clearTimeout(timer);
     broadcast(r.ok ? (await r.json() as AuthUser) : null);
   } catch {
+    clearTimeout(timer);
     broadcast(null);
   }
 }

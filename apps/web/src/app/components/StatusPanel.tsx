@@ -39,8 +39,13 @@ const STATUS_ITEMS: { label: string; done: boolean }[] = [
   { label: 'AppNav — logo, links, auth pill', done: true },
   { label: 'useAuth() hook — module-level cache', done: true },
   { label: 'theme.ts — shared colour + spacing tokens', done: true },
+  // Phase 14: Hold Visualization Enhancement
+  { label: 'HoldMarker sequence numbers (<Text>)', done: true },
+  { label: 'Route path <Line> connecting holds', done: true },
+  { label: 'Hold info card overlay (readOnly mode)', done: true },
+  { label: 'WallViewer readOnly prop', done: true },
   // Upcoming
-  { label: 'Phase 14: Hold visualization', done: false },
+  { label: 'Phase 15: Gym Finder + Wall-Scoped Routes', done: false },
 ];
 
 const TYPE_LABEL: Record<Hold['type'], string> = {
@@ -98,7 +103,7 @@ export default function StatusPanel({ holds }: Props) {
           BetaDraft3D
         </div>
         <div style={{ color: '#6b7280', fontSize: 11, marginTop: 3 }}>
-          Phase 13 &nbsp;·&nbsp; 2026-07-09
+          Phase 14 &nbsp;·&nbsp; 2026-07-23
         </div>
         <div style={{ marginTop: 8, height: 4, background: 'rgba(255,255,255,0.06)', borderRadius: 2 }}>
           <div
