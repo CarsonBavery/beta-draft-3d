@@ -44,8 +44,15 @@ const STATUS_ITEMS: { label: string; done: boolean }[] = [
   { label: 'Route path <Line> connecting holds', done: true },
   { label: 'Hold info card overlay (readOnly mode)', done: true },
   { label: 'WallViewer readOnly prop', done: true },
+  // Phase 15: Gym Finder + Wall-Scoped Routes
+  { label: '/gyms list + /gyms/[id] wall cards', done: true },
+  { label: 'Wall viewer with route-list panel', done: true },
+  { label: 'Wall-scoped route detail page', done: true },
+  { label: 'routes(wallId) + Route.wallId resolver', done: true },
+  { label: 'Wall.routeCount + Gym.city schema', done: true },
+  { label: 'SetterPanel wall selector', done: true },
   // Upcoming
-  { label: 'Phase 15: Gym Finder + Wall-Scoped Routes', done: false },
+  { label: 'Phase 16: Mobile App Scaffold', done: false },
 ];
 
 const TYPE_LABEL: Record<Hold['type'], string> = {
@@ -103,7 +110,7 @@ export default function StatusPanel({ holds }: Props) {
           BetaDraft3D
         </div>
         <div style={{ color: '#6b7280', fontSize: 11, marginTop: 3 }}>
-          Phase 14 &nbsp;·&nbsp; 2026-07-23
+          Phase 15 &nbsp;·&nbsp; 2026-07-23
         </div>
         <div style={{ marginTop: 8, height: 4, background: 'rgba(255,255,255,0.06)', borderRadius: 2 }}>
           <div

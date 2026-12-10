@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS gyms (
     id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name       TEXT NOT NULL,
+    city       TEXT NOT NULL DEFAULT '',
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -21,6 +22,7 @@ CREATE TABLE IF NOT EXISTS walls (
 CREATE TABLE IF NOT EXISTS routes (
     id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     gym_id     UUID NOT NULL REFERENCES gyms(id) ON DELETE CASCADE,
+    wall_id    UUID NOT NULL REFERENCES walls(id) ON DELETE CASCADE,
     setter_id  UUID NOT NULL REFERENCES users(id),
     name       TEXT NOT NULL,
     grade      TEXT NOT NULL,

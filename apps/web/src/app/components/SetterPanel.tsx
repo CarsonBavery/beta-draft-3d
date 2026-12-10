@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import type { Hold } from '@betadraft3d/types';
 import type { AuthUser } from '../hooks/useAuth';
+import type { WallOption } from './DevHUD';
 
 const HOLD_TYPES: { type: Hold['type']; label: string; color: string }[] = [
   { type: 'start',  label: 'Start',  color: '#22c55e' },
@@ -23,12 +24,15 @@ interface Props {
   creating: boolean;
   user: AuthUser | null;
   onLogout: () => Promise<void>;
+  walls: WallOption[];
+  selectedWallId: string;
+  onWallChange: (wallId: string) => void;
 }
 
 export default function SetterPanel({
   mode, onModeChange, holdType, onHoldTypeChange,
   activeRoute, onCreateRoute, onClearRoute, creating,
-  user, onLogout,
+  user, onLogout, walls, selectedWallId, onWallChange,
 }: Props) {
   const [name, setName]   = useState('');
   const [grade, setGrade] = useState('');
@@ -97,6 +101,18 @@ export default function SetterPanel({
         ) : (
           /* ── Signed in, no active route: creation form ── */
           <>
+            <div style={labelStyle}>Wall</div>
+            <select
+              value={selectedWallId}
+              onChange={e => onWallChange(e.target.value)}
+              style={{ ...inputStyle, marginBottom: 10 }}
+            >
+              {walls.length === 0 && <option value="">No walls loaded</option>}
+              {walls.map(w => (
+                <option key={w.id} value={w.id}>{w.gymName} · {w.name}</option>
+              ))}
+            </select>
+
             <div style={labelStyle}>New Route</div>
             <input
               value={name}

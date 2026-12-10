@@ -46,14 +46,14 @@ export default function AppNav() {
       {/* Nav links */}
       <div style={{ display: 'flex', gap: 24, marginLeft: 32, flex: 1 }}>
         <Link
-          href="/routes"
+          href="/gyms"
           style={{
             fontSize: 12, textDecoration: 'none',
-            color:      pathname.startsWith('/routes') ? COLORS.text : COLORS.muted,
-            fontWeight: pathname.startsWith('/routes') ? 600 : 400,
+            color:      pathname.startsWith('/gyms') ? COLORS.text : COLORS.muted,
+            fontWeight: pathname.startsWith('/gyms') ? 600 : 400,
           }}
         >
-          Routes
+          Find a Gym
         </Link>
       </div>
 

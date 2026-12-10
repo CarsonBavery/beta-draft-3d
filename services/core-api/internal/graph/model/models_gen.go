@@ -11,6 +11,7 @@ import (
 
 type CreateRouteInput struct {
 	GymID    string `json:"gymId"`
+	WallID   string `json:"wallId"`
 	SetterID string `json:"setterId"`
 	Name     string `json:"name"`
 	Grade    string `json:"grade"`
@@ -19,6 +20,7 @@ type CreateRouteInput struct {
 type Gym struct {
 	ID    string  `json:"id"`
 	Name  string  `json:"name"`
+	City  string  `json:"city"`
 	Walls []*Wall `json:"walls"`
 }
 
@@ -54,6 +56,7 @@ type Query struct {
 type Route struct {
 	ID        string  `json:"id"`
 	GymID     string  `json:"gymId"`
+	WallID    string  `json:"wallId"`
 	SetterID  string  `json:"setterId"`
 	Name      string  `json:"name"`
 	Grade     string  `json:"grade"`
@@ -83,10 +86,11 @@ type Vector3d struct {
 }
 
 type Wall struct {
-	ID      string `json:"id"`
-	GymID   string `json:"gymId"`
-	Name    string `json:"name"`
-	MeshURL string `json:"meshUrl"`
+	ID         string `json:"id"`
+	GymID      string `json:"gymId"`
+	Name       string `json:"name"`
+	MeshURL    string `json:"meshUrl"`
+	RouteCount int    `json:"routeCount"`
 }
 
 type HoldType string

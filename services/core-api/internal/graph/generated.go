@@ -38,6 +38,7 @@ type DirectiveRoot struct {
 
 type ComplexityRoot struct {
 	Gym struct {
+		City  func(childComplexity int) int
 		ID    func(childComplexity int) int
 		Name  func(childComplexity int) int
 		Walls func(childComplexity int) int
@@ -64,7 +65,8 @@ type ComplexityRoot struct {
 		Gym    func(childComplexity int, id string) int
 		Gyms   func(childComplexity int) int
 		Route  func(childComplexity int, id string) int
-		Routes func(childComplexity int, gymID string) int
+		Routes func(childComplexity int, gymID *string, wallID *string) int
+		Wall   func(childComplexity int, id string) int
 	}
 
 	Route struct {
@@ -76,6 +78,7 @@ type ComplexityRoot struct {
 		Name      func(childComplexity int) int
 		SetterID  func(childComplexity int) int
 		Status    func(childComplexity int) int
+		WallID    func(childComplexity int) int
 	}
 
 	Tick struct {
@@ -93,10 +96,11 @@ type ComplexityRoot struct {
 	}
 
 	Wall struct {
-		GymID   func(childComplexity int) int
-		ID      func(childComplexity int) int
-		MeshURL func(childComplexity int) int
-		Name    func(childComplexity int) int
+		GymID      func(childComplexity int) int
+		ID         func(childComplexity int) int
+		MeshURL    func(childComplexity int) int
+		Name       func(childComplexity int) int
+		RouteCount func(childComplexity int) int
 	}
 }
 
@@ -115,7 +119,8 @@ type MutationResolver interface {
 type QueryResolver interface {
 	Gyms(ctx context.Context) ([]*model.Gym, error)
 	Gym(ctx context.Context, id string) (*model.Gym, error)
-	Routes(ctx context.Context, gymID string) ([]*model.Route, error)
+	Wall(ctx context.Context, id string) (*model.Wall, error)
+	Routes(ctx context.Context, gymID *string, wallID *string) ([]*model.Route, error)
 	Route(ctx context.Context, id string) (*model.Route, error)
 }
 
@@ -137,6 +142,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 	_ = ec
 	switch typeName + "." + field {
 
+	case "Gym.city":
+		if e.ComplexityRoot.Gym.City == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Gym.City(childComplexity), true
 	case "Gym.id":
 		if e.ComplexityRoot.Gym.ID == nil {
 			break
@@ -293,7 +304,18 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Query.Routes(childComplexity, args["gymId"].(string)), true
+		return e.ComplexityRoot.Query.Routes(childComplexity, args["gymId"].(*string), args["wallId"].(*string)), true
+	case "Query.wall":
+		if e.ComplexityRoot.Query.Wall == nil {
+			break
+		}
+
+		args, err := ec.field_Query_wall_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.Wall(childComplexity, args["id"].(string)), true
 
 	case "Route.createdAt":
 		if e.ComplexityRoot.Route.CreatedAt == nil {
@@ -343,6 +365,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Route.Status(childComplexity), true
+	case "Route.wallId":
+		if e.ComplexityRoot.Route.WallID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Route.WallID(childComplexity), true
 
 	case "Tick.attempts":
 		if e.ComplexityRoot.Tick.Attempts == nil {
@@ -418,6 +446,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Wall.Name(childComplexity), true
+	case "Wall.routeCount":
+		if e.ComplexityRoot.Wall.RouteCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Wall.RouteCount(childComplexity), true
 
 	}
 	return 0, false
@@ -531,6 +565,8 @@ func (ec *executionContext) childFields_Gym(ctx context.Context, field graphql.C
 		return ec.fieldContext_Gym_id(ctx, field)
 	case "name":
 		return ec.fieldContext_Gym_name(ctx, field)
+	case "city":
+		return ec.fieldContext_Gym_city(ctx, field)
 	case "walls":
 		return ec.fieldContext_Gym_walls(ctx, field)
 	}
@@ -559,6 +595,8 @@ func (ec *executionContext) childFields_Route(ctx context.Context, field graphql
 		return ec.fieldContext_Route_id(ctx, field)
 	case "gymId":
 		return ec.fieldContext_Route_gymId(ctx, field)
+	case "wallId":
+		return ec.fieldContext_Route_wallId(ctx, field)
 	case "setterId":
 		return ec.fieldContext_Route_setterId(ctx, field)
 	case "name":
@@ -613,6 +651,8 @@ func (ec *executionContext) childFields_Wall(ctx context.Context, field graphql.
 		return ec.fieldContext_Wall_name(ctx, field)
 	case "meshUrl":
 		return ec.fieldContext_Wall_meshUrl(ctx, field)
+	case "routeCount":
+		return ec.fieldContext_Wall_routeCount(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type Wall", field.Name)
 }
@@ -871,13 +911,35 @@ func (ec *executionContext) field_Query_routes_args(ctx context.Context, rawArgs
 	var err error
 	args := map[string]any{}
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "gymId",
+		func(ctx context.Context, v any) (*string, error) {
+			return ec.unmarshalOID2ᚖstring(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["gymId"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "wallId",
+		func(ctx context.Context, v any) (*string, error) {
+			return ec.unmarshalOID2ᚖstring(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["wallId"] = arg1
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_wall_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
 		func(ctx context.Context, v any) (string, error) {
 			return ec.unmarshalNID2string(ctx, v)
 		})
 	if err != nil {
 		return nil, err
 	}
-	args["gymId"] = arg0
+	args["id"] = arg0
 	return args, nil
 }
 
@@ -984,6 +1046,29 @@ func (ec *executionContext) _Gym_name(ctx context.Context, field graphql.Collect
 	)
 }
 func (ec *executionContext) fieldContext_Gym_name(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Gym", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _Gym_city(ctx context.Context, field graphql.CollectedField, obj *model.Gym) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Gym_city(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.City, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Gym_city(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("Gym", field, false, false, errors.New("field of type String does not have child fields"))
 }
 
@@ -1483,6 +1568,50 @@ func (ec *executionContext) fieldContext_Query_gym(ctx context.Context, field gr
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_wall(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_wall(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().Wall(ctx, fc.Args["id"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.Wall) graphql.Marshaler {
+			return ec.marshalOWall2ᚖgithubᚗcomᚋbetadraft3dᚋcoreᚑapiᚋinternalᚋgraphᚋmodelᚐWall(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Query_wall(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Wall(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_wall_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query_routes(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -1493,7 +1622,7 @@ func (ec *executionContext) _Query_routes(ctx context.Context, field graphql.Col
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Query().Routes(ctx, fc.Args["gymId"].(string))
+			return ec.Resolvers.Query().Routes(ctx, fc.Args["gymId"].(*string), fc.Args["wallId"].(*string))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v []*model.Route) graphql.Marshaler {
@@ -1690,6 +1819,29 @@ func (ec *executionContext) _Route_gymId(ctx context.Context, field graphql.Coll
 	)
 }
 func (ec *executionContext) fieldContext_Route_gymId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Route", field, false, false, errors.New("field of type ID does not have child fields"))
+}
+
+func (ec *executionContext) _Route_wallId(ctx context.Context, field graphql.CollectedField, obj *model.Route) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Route_wallId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.WallID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNID2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Route_wallId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("Route", field, false, false, errors.New("field of type ID does not have child fields"))
 }
 
@@ -2114,6 +2266,29 @@ func (ec *executionContext) _Wall_meshUrl(ctx context.Context, field graphql.Col
 }
 func (ec *executionContext) fieldContext_Wall_meshUrl(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("Wall", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _Wall_routeCount(ctx context.Context, field graphql.CollectedField, obj *model.Wall) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Wall_routeCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.RouteCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Wall_routeCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Wall", field, false, false, errors.New("field of type Int does not have child fields"))
 }
 
 func (ec *executionContext) ___Directive_name(ctx context.Context, field graphql.CollectedField, obj *introspection.Directive) (ret graphql.Marshaler) {
@@ -3186,7 +3361,7 @@ func (ec *executionContext) unmarshalInputCreateRouteInput(ctx context.Context, 
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"gymId", "setterId", "name", "grade"}
+	fieldsInOrder := [...]string{"gymId", "wallId", "setterId", "name", "grade"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -3200,6 +3375,13 @@ func (ec *executionContext) unmarshalInputCreateRouteInput(ctx context.Context, 
 				return it, err
 			}
 			it.GymID = data
+		case "wallId":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("wallId"))
+			data, err := ec.unmarshalNID2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.WallID = data
 		case "setterId":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("setterId"))
 			data, err := ec.unmarshalNID2string(ctx, v)
@@ -3406,6 +3588,11 @@ func (ec *executionContext) _Gym(ctx context.Context, sel ast.SelectionSet, obj 
 			}
 		case "name":
 			out.Values[i] = ec._Gym_name(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "city":
+			out.Values[i] = ec._Gym_city(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -3640,6 +3827,28 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 			}
 
 			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "wall":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_wall(ctx, field)
+				if res == graphql.RequiredNull {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
 		case "routes":
 			field := field
 
@@ -3738,6 +3947,11 @@ func (ec *executionContext) _Route(ctx context.Context, sel ast.SelectionSet, ob
 			}
 		case "gymId":
 			out.Values[i] = ec._Route_gymId(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "wallId":
+			out.Values[i] = ec._Route_wallId(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -3927,6 +4141,11 @@ func (ec *executionContext) _Wall(ctx context.Context, sel ast.SelectionSet, obj
 			}
 		case "meshUrl":
 			out.Values[i] = ec._Wall_meshUrl(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "routeCount":
+			out.Values[i] = ec._Wall_routeCount(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -4771,6 +4990,24 @@ func (ec *executionContext) marshalOGym2ᚖgithubᚗcomᚋbetadraft3dᚋcoreᚑa
 	return ec._Gym(ctx, sel, v)
 }
 
+func (ec *executionContext) unmarshalOID2ᚖstring(ctx context.Context, v any) (*string, error) {
+	if v == nil {
+		return nil, nil
+	}
+	res, err := graphql.UnmarshalID(v)
+	return &res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOID2ᚖstring(ctx context.Context, sel ast.SelectionSet, v *string) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	_ = sel
+	_ = ctx
+	res := graphql.MarshalID(*v)
+	return res
+}
+
 func (ec *executionContext) marshalORoute2ᚖgithubᚗcomᚋbetadraft3dᚋcoreᚑapiᚋinternalᚋgraphᚋmodelᚐRoute(ctx context.Context, sel ast.SelectionSet, v *model.Route) graphql.Marshaler {
 	if v == nil {
 		return graphql.Null
@@ -4794,6 +5031,13 @@ func (ec *executionContext) marshalOString2ᚖstring(ctx context.Context, sel as
 	_ = ctx
 	res := graphql.MarshalString(*v)
 	return res
+}
+
+func (ec *executionContext) marshalOWall2ᚖgithubᚗcomᚋbetadraft3dᚋcoreᚑapiᚋinternalᚋgraphᚋmodelᚐWall(ctx context.Context, sel ast.SelectionSet, v *model.Wall) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._Wall(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalO__EnumValue2ᚕgithubᚗcomᚋ99designsᚋgqlgenᚋgraphqlᚋintrospectionᚐEnumValueᚄ(ctx context.Context, sel ast.SelectionSet, v []introspection.EnumValue) graphql.Marshaler {

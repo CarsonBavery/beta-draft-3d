@@ -7,7 +7,6 @@ A web platform for climbing gyms to visualize routes on 3D wall scans, manage th
 | Layer | Technology |
 |---|---|
 | Web app | Next.js 14 (App Router) + React Three Fiber |
-| Mobile app | Expo (React Native) — deferred to Phase 19 |
 | API | Go 1.26 + gqlgen (GraphQL) |
 | Database | PostgreSQL 16 |
 | 3D processing | Python (Open3D) — mesh-processor service |
@@ -19,8 +18,7 @@ A web platform for climbing gyms to visualize routes on 3D wall scans, manage th
 ```
 betadraft3d-monorepo/
 ├── apps/
-│   ├── web/                  # Next.js web app
-│   └── mobile/               # Expo app (skeleton, not yet active)
+│   └── web/                  # Next.js web app
 ├── packages/
 │   ├── types/                # Shared TypeScript types
 │   ├── ui-core/              # Shared geometry utilities
@@ -44,10 +42,8 @@ betadraft3d-monorepo/
 ### 1. Install dependencies
 
 ```bash
-npm install --legacy-peer-deps
+npm install
 ```
-
-> `--legacy-peer-deps` is required because Expo packages have unresolved peer dep conflicts under npm.
 
 ### 2. Set up the database
 
@@ -100,11 +96,13 @@ Dev credentials are pre-filled: `setter@verticalworld.com` / `betadraft_dev`
 
 | Path | Description |
 |---|---|
-| `/` | 3D wall viewer — SET mode (auth-gated) |
+| `/` | Setter workspace — 3D wall, create routes, place holds (sign in to set) |
+| `/gyms` | Gym finder |
+| `/gyms/[gymId]` | Gym detail — walls with route counts |
+| `/gyms/[gymId]/walls/[wallId]` | 3D wall viewer + route list |
+| `/gyms/[gymId]/walls/[wallId]/routes/[routeId]` | Route detail + tick logging |
 | `/login` | Login page |
-| `/routes` | Public route list |
-| `/routes/[id]` | Route detail + tick logging |
-| `http://localhost:8080/graphql` | GraphQL playground |
+| `http://localhost:8080/playground` | GraphQL playground |
 
 ## Development Notes
 
@@ -114,10 +112,10 @@ After editing `services/core-api/internal/graph/schema.graphql`:
 
 ```bash
 cd services/core-api
-go generate ./...
+go run github.com/99designs/gqlgen generate
 ```
 
-`generated.go` and `models_gen.go` are excluded from the repository — they are always regenerated from the schema.
+Keep helper functions in `internal/graph/resolvers_helpers.go`, not `schema.resolvers.go` — gqlgen comments out any non-resolver code it finds in the resolvers file when regenerating.
 
 ### Generating the test wall mesh
 
@@ -143,7 +141,7 @@ netstat -ano | grep ":3000 " | awk '{print $5}' | xargs -I{} taskkill //F //PID 
 
 | Phase | Description | Status |
 |---|---|---|
-| 1–3 | Monorepo scaffold, Next.js, Expo skeleton, shared packages | Done |
+| 1–3 | Monorepo scaffold, Next.js, shared packages | Done |
 | 4 | GraphQL schema + gqlgen resolvers | Done |
 | 5 | PostgreSQL connection + migrations | Done |
 | 6 | Hold rendering (R3F sphere markers) | Done |
@@ -151,7 +149,9 @@ netstat -ano | grep ":3000 " | awk '{print $5}' | xargs -I{} taskkill //F //PID 
 | 8 | Route setter workflow UI (create route, place holds) | Done |
 | 9 | JWT auth (login/logout/me, Edge middleware) | Done |
 | 10 | Tick logging (`/routes` list + `/routes/[id]` detail) | Done |
-| 11 | mesh-processor S3 integration | Upcoming |
-| 12 | Route lifecycle management (draft/active/archived) | Upcoming |
-| 13–18 | Hold visualization, public sharing, dashboard, profile, photos, polish | Planned |
-| 19 | Mobile app (Expo) | Deferred |
+| 11 | mesh-processor S3 integration (pipeline is currently simulated) | Partial |
+| 12 | Route lifecycle management (draft/active/archived) | Done |
+| 13 | App shell + global navigation | Done |
+| 14 | Hold visualization (sequence numbers, path line, info card) | Done |
+| 15 | Gym finder + wall-scoped routes | Done |
+| Next | Real wall scan + visual polish, security fixes, deploy, CI | Planned |

@@ -11,9 +11,6 @@ import { NAV_H } from '../theme';
 
 const WallViewer = dynamic(() => import('./WallViewer'), { ssr: false });
 
-// Hardcoded for dev — replaced by the gym selector in a future phase.
-const DEV_GYM_ID = '00000000-0000-0000-0000-000000000010';
-
 const HOLD_COLORS: Record<Hold['type'], string> = {
   start:  '#22c55e',
   hand:   '#3b82f6',
@@ -21,7 +18,14 @@ const HOLD_COLORS: Record<Hold['type'], string> = {
   finish: '#ef4444',
 };
 
-const MESH_QUERY = gql`{ gyms { walls { meshUrl } } }`;
+const GYMS_QUERY = gql`
+  query DevGyms {
+    gyms {
+      id name
+      walls { id name meshUrl }
+    }
+  }
+`;
 
 const CREATE_ROUTE_MUTATION = gql`
   mutation CreateRoute($input: CreateRouteInput!) {
@@ -37,8 +41,12 @@ const PLACE_HOLD_MUTATION = gql`
   }
 `;
 
-interface MeshQueryResult {
-  gyms: { walls: { meshUrl: string }[] }[];
+export interface WallOption {
+  id: string;
+  name: string;
+  meshUrl: string;
+  gymId: string;
+  gymName: string;
 }
 
 interface CreateRouteResult {
@@ -59,30 +67,36 @@ interface ActiveRoute { id: string; name: string; grade: string }
 export default function DevHUD() {
   const user = useAuth();
 
-  const [holds, setHolds]             = useState<Hold[]>([]);
-  const [meshUrl, setMeshUrl]         = useState<string | undefined>(undefined);
-  const [mode, setMode]               = useState<'view' | 'set'>('view');
-  const [holdType, setHoldType]       = useState<Hold['type']>('hand');
-  const [activeRoute, setActiveRoute] = useState<ActiveRoute | null>(null);
-  const [creating, setCreating]       = useState(false);
+  const [holds, setHolds]                     = useState<Hold[]>([]);
+  const [availableWalls, setAvailableWalls]   = useState<WallOption[]>([]);
+  const [selectedWallId, setSelectedWallId]   = useState('');
+  const [mode, setMode]                       = useState<'view' | 'set'>('view');
+  const [holdType, setHoldType]               = useState<Hold['type']>('hand');
+  const [activeRoute, setActiveRoute]         = useState<ActiveRoute | null>(null);
+  const [creating, setCreating]               = useState(false);
 
   useEffect(() => {
-    // Resolve wall mesh URL from the API.
     apiClient
-      .request<MeshQueryResult>(MESH_QUERY)
+      .request<{ gyms: { id: string; name: string; walls: { id: string; name: string; meshUrl: string }[] }[] }>(GYMS_QUERY)
       .then(data => {
-        const url = data.gyms[0]?.walls[0]?.meshUrl;
-        if (url) setMeshUrl(url);
+        const walls = data.gyms.flatMap(g =>
+          g.walls.map(w => ({ id: w.id, name: w.name, meshUrl: w.meshUrl, gymId: g.id, gymName: g.name }))
+        );
+        setAvailableWalls(walls);
+        if (walls.length > 0) setSelectedWallId(walls[0].id);
       })
       .catch(() => {});
   }, []);
 
+  const selectedWall = availableWalls.find(w => w.id === selectedWallId);
+  const meshUrl = selectedWall?.meshUrl;
+
   async function handleCreateRoute(name: string, grade: string) {
-    if (!user) return;
+    if (!user || !selectedWall) return;
     setCreating(true);
     try {
       const data = await apiClient.request<CreateRouteResult>(CREATE_ROUTE_MUTATION, {
-        input: { gymId: DEV_GYM_ID, setterId: user.userId, name, grade },
+        input: { gymId: selectedWall.gymId, wallId: selectedWallId, setterId: user.userId, name, grade },
       });
       setActiveRoute(data.createRoute);
       setHolds([]);
@@ -106,7 +120,6 @@ export default function DevHUD() {
         ...prev,
       ].slice(0, 50));
     } catch {
-      // API unavailable — persist hold locally until reconnected.
       setHolds(prev => [
         { id: crypto.randomUUID(), coordinate: coord, type: holdType, color },
         ...prev,
@@ -115,6 +128,12 @@ export default function DevHUD() {
   }
 
   function handleClearRoute() {
+    setActiveRoute(null);
+    setHolds([]);
+  }
+
+  function handleWallChange(wallId: string) {
+    setSelectedWallId(wallId);
     setActiveRoute(null);
     setHolds([]);
   }
@@ -148,6 +167,9 @@ export default function DevHUD() {
         creating={creating}
         user={user}
         onLogout={handleLogout}
+        walls={availableWalls}
+        selectedWallId={selectedWallId}
+        onWallChange={handleWallChange}
       />
       <StatusPanel holds={holds} />
     </div>

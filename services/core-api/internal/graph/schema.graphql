@@ -1,7 +1,8 @@
 type Query {
   gyms: [Gym!]!
   gym(id: ID!): Gym
-  routes(gymId: ID!): [Route!]!
+  wall(id: ID!): Wall
+  routes(gymId: ID, wallId: ID): [Route!]!
   route(id: ID!): Route
 }
 
@@ -17,19 +18,22 @@ type Mutation {
 type Gym {
   id:    ID!
   name:  String!
+  city:  String!
   walls: [Wall!]!
 }
 
 type Wall {
-  id:      ID!
-  gymId:   ID!
-  name:    String!
-  meshUrl: String!
+  id:         ID!
+  gymId:      ID!
+  name:       String!
+  meshUrl:    String!
+  routeCount: Int!
 }
 
 type Route {
   id:        ID!
   gymId:     ID!
+  wallId:    ID!
   setterId:  ID!
   name:      String!
   grade:     String!
@@ -69,6 +73,7 @@ type Tick {
 
 input CreateRouteInput {
   gymId:    ID!
+  wallId:   ID!
   setterId: ID!
   name:     String!
   grade:    String!

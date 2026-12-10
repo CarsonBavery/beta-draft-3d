@@ -15,7 +15,7 @@ const WallViewer = dynamic(() => import('../../components/WallViewer'), { ssr: f
 const ROUTE_QUERY = gql`
   query Route($id: ID!) {
     route(id: $id) {
-      id setterId name grade status createdAt
+      id setterId wallId name grade status createdAt
       holds { id type color coordinate { x y z } }
     }
   }
@@ -46,6 +46,7 @@ const ARCHIVE_ROUTE_MUTATION = gql`
 interface RouteData {
   id: string;
   setterId: string;
+  wallId: string;
   name: string;
   grade: string;
   status: string;

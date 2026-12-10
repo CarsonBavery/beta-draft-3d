@@ -13,27 +13,15 @@ import (
 	"github.com/betadraft3d/core-api/internal/graph/model"
 )
 
-// ── helpers ───────────────────────────────────────────────────────────────────
-
-const routeColumns = `id::text, gym_id::text, setter_id::text, name, grade, status, created_at::text`
-
-func scanRoute(rt *model.Route, row interface {
-	Scan(...any) error
-}) error {
-	return row.Scan(&rt.ID, &rt.GymID, &rt.SetterID, &rt.Name, &rt.Grade, &rt.Status, &rt.CreatedAt)
-}
-
-// ── mutations ─────────────────────────────────────────────────────────────────
-
 // CreateRoute is the resolver for the createRoute field.
 func (r *mutationResolver) CreateRoute(ctx context.Context, input model.CreateRouteInput) (*model.Route, error) {
 	rt := &model.Route{Holds: []*model.Hold{}}
-	err := r.DB.QueryRow(ctx,
-		`INSERT INTO routes (gym_id, setter_id, name, grade)
-		 VALUES ($1, $2, $3, $4)
+	err := scanRoute(rt, r.DB.QueryRow(ctx,
+		`INSERT INTO routes (gym_id, wall_id, setter_id, name, grade)
+		 VALUES ($1, $2, $3, $4, $5)
 		 RETURNING `+routeColumns,
-		input.GymID, input.SetterID, input.Name, input.Grade,
-	).Scan(&rt.ID, &rt.GymID, &rt.SetterID, &rt.Name, &rt.Grade, &rt.Status, &rt.CreatedAt)
+		input.GymID, input.WallID, input.SetterID, input.Name, input.Grade,
+	))
 	return rt, err
 }
 
@@ -68,12 +56,15 @@ func (r *mutationResolver) LogTick(ctx context.Context, input model.LogTickInput
 
 // UpdateWallMesh is the resolver for the updateWallMesh field.
 func (r *mutationResolver) UpdateWallMesh(ctx context.Context, wallID string, meshURL string) (*model.Wall, error) {
+	if _, err := r.DB.Exec(ctx, `UPDATE walls SET mesh_url = $1 WHERE id = $2`, meshURL, wallID); err != nil {
+		return nil, err
+	}
 	w := &model.Wall{}
 	err := r.DB.QueryRow(ctx,
-		`UPDATE walls SET mesh_url = $1 WHERE id = $2
-		 RETURNING id::text, gym_id::text, name, mesh_url`,
-		meshURL, wallID,
-	).Scan(&w.ID, &w.GymID, &w.Name, &w.MeshURL)
+		`SELECT id::text, gym_id::text, name, mesh_url,
+		        (SELECT COUNT(*) FROM routes WHERE wall_id = walls.id AND status = 'active')::int
+		   FROM walls WHERE id = $1`, wallID,
+	).Scan(&w.ID, &w.GymID, &w.Name, &w.MeshURL, &w.RouteCount)
 	return w, err
 }
 
@@ -84,12 +75,12 @@ func (r *mutationResolver) UpdateRoute(ctx context.Context, input model.UpdateRo
 		return nil, errors.New("unauthorized")
 	}
 	rt := &model.Route{}
-	err := r.DB.QueryRow(ctx,
+	err := scanRoute(rt, r.DB.QueryRow(ctx,
 		`UPDATE routes SET name = $1, grade = $2
 		 WHERE id = $3 AND setter_id = $4
 		 RETURNING `+routeColumns,
 		input.Name, input.Grade, input.ID, user.UserID,
-	).Scan(&rt.ID, &rt.GymID, &rt.SetterID, &rt.Name, &rt.Grade, &rt.Status, &rt.CreatedAt)
+	))
 	if err != nil {
 		return nil, errors.New("route not found or unauthorized")
 	}
@@ -104,12 +95,12 @@ func (r *mutationResolver) ArchiveRoute(ctx context.Context, id string) (*model.
 		return nil, errors.New("unauthorized")
 	}
 	rt := &model.Route{}
-	err := r.DB.QueryRow(ctx,
+	err := scanRoute(rt, r.DB.QueryRow(ctx,
 		`UPDATE routes SET status = 'archived'
 		 WHERE id = $1 AND setter_id = $2
 		 RETURNING `+routeColumns,
 		id, user.UserID,
-	).Scan(&rt.ID, &rt.GymID, &rt.SetterID, &rt.Name, &rt.Grade, &rt.Status, &rt.CreatedAt)
+	))
 	if err != nil {
 		return nil, errors.New("route not found or unauthorized")
 	}
@@ -117,11 +108,9 @@ func (r *mutationResolver) ArchiveRoute(ctx context.Context, id string) (*model.
 	return rt, err
 }
 
-// ── queries ───────────────────────────────────────────────────────────────────
-
 // Gyms is the resolver for the gyms field.
 func (r *queryResolver) Gyms(ctx context.Context) ([]*model.Gym, error) {
-	rows, err := r.DB.Query(ctx, `SELECT id::text, name FROM gyms ORDER BY name`)
+	rows, err := r.DB.Query(ctx, `SELECT id::text, name, city FROM gyms ORDER BY name`)
 	if err != nil {
 		return nil, err
 	}
@@ -130,7 +119,7 @@ func (r *queryResolver) Gyms(ctx context.Context) ([]*model.Gym, error) {
 	var gyms []*model.Gym
 	for rows.Next() {
 		g := &model.Gym{}
-		if err := rows.Scan(&g.ID, &g.Name); err != nil {
+		if err := rows.Scan(&g.ID, &g.Name, &g.City); err != nil {
 			return nil, err
 		}
 		g.Walls, err = wallsForGym(ctx, r.DB, g.ID)
@@ -145,8 +134,8 @@ func (r *queryResolver) Gyms(ctx context.Context) ([]*model.Gym, error) {
 // Gym is the resolver for the gym field.
 func (r *queryResolver) Gym(ctx context.Context, id string) (*model.Gym, error) {
 	g := &model.Gym{}
-	err := r.DB.QueryRow(ctx, `SELECT id::text, name FROM gyms WHERE id = $1`, id).
-		Scan(&g.ID, &g.Name)
+	err := r.DB.QueryRow(ctx, `SELECT id::text, name, city FROM gyms WHERE id = $1`, id).
+		Scan(&g.ID, &g.Name, &g.City)
 	if err != nil {
 		return nil, err
 	}
@@ -154,11 +143,31 @@ func (r *queryResolver) Gym(ctx context.Context, id string) (*model.Gym, error) 
 	return g, err
 }
 
-// Routes is the resolver for the routes field. Only returns active routes.
-func (r *queryResolver) Routes(ctx context.Context, gymID string) ([]*model.Route, error) {
-	rows, err := r.DB.Query(ctx,
-		`SELECT `+routeColumns+`
-		   FROM routes WHERE gym_id = $1 AND status = 'active' ORDER BY created_at DESC`, gymID)
+// Wall is the resolver for the wall field.
+func (r *queryResolver) Wall(ctx context.Context, id string) (*model.Wall, error) {
+	w := &model.Wall{}
+	err := r.DB.QueryRow(ctx,
+		`SELECT id::text, gym_id::text, name, mesh_url,
+		        (SELECT COUNT(*) FROM routes WHERE wall_id = walls.id AND status = 'active')::int
+		   FROM walls WHERE id = $1`, id,
+	).Scan(&w.ID, &w.GymID, &w.Name, &w.MeshURL, &w.RouteCount)
+	return w, err
+}
+
+// Routes is the resolver for the routes field. Filters by wallId (preferred) or gymId.
+func (r *queryResolver) Routes(ctx context.Context, gymID *string, wallID *string) ([]*model.Route, error) {
+	var query string
+	var arg string
+	if wallID != nil {
+		query = `SELECT ` + routeColumns + ` FROM routes WHERE wall_id = $1 AND status = 'active' ORDER BY created_at DESC`
+		arg = *wallID
+	} else if gymID != nil {
+		query = `SELECT ` + routeColumns + ` FROM routes WHERE gym_id = $1 AND status = 'active' ORDER BY created_at DESC`
+		arg = *gymID
+	} else {
+		return nil, errors.New("either gymId or wallId must be provided")
+	}
+	rows, err := r.DB.Query(ctx, query, arg)
 	if err != nil {
 		return nil, err
 	}
@@ -167,7 +176,7 @@ func (r *queryResolver) Routes(ctx context.Context, gymID string) ([]*model.Rout
 	var routes []*model.Route
 	for rows.Next() {
 		rt := &model.Route{}
-		if err := rows.Scan(&rt.ID, &rt.GymID, &rt.SetterID, &rt.Name, &rt.Grade, &rt.Status, &rt.CreatedAt); err != nil {
+		if err := scanRoute(rt, rows); err != nil {
 			return nil, err
 		}
 		rt.Holds, err = holdsForRoute(ctx, r.DB, rt.ID)
@@ -182,17 +191,13 @@ func (r *queryResolver) Routes(ctx context.Context, gymID string) ([]*model.Rout
 // Route is the resolver for the route field. Returns regardless of status (detail page shows archived to setter).
 func (r *queryResolver) Route(ctx context.Context, id string) (*model.Route, error) {
 	rt := &model.Route{}
-	err := r.DB.QueryRow(ctx,
-		`SELECT `+routeColumns+` FROM routes WHERE id = $1`, id).
-		Scan(&rt.ID, &rt.GymID, &rt.SetterID, &rt.Name, &rt.Grade, &rt.Status, &rt.CreatedAt)
+	err := scanRoute(rt, r.DB.QueryRow(ctx, `SELECT `+routeColumns+` FROM routes WHERE id = $1`, id))
 	if err != nil {
 		return nil, err
 	}
 	rt.Holds, err = holdsForRoute(ctx, r.DB, rt.ID)
 	return rt, err
 }
-
-// ── resolver wiring ───────────────────────────────────────────────────────────
 
 // Mutation returns MutationResolver implementation.
 func (r *Resolver) Mutation() MutationResolver { return &mutationResolver{r} }
