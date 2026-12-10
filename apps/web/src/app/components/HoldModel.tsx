@@ -52,6 +52,9 @@ export default function HoldModel({
     >
       <meshStandardMaterial
         color={color}
+        // Generated holds bake shading (incuts, bolt hole) into vertex colours,
+        // which multiply the inventory colour.
+        vertexColors={!!geometry.attributes.color}
         roughness={0.7}
         metalness={0}
         transparent={opacity < 1}

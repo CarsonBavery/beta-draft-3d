@@ -58,7 +58,8 @@ desktop.ini
 *.laz
 *.e57
 !scripts/test-scan.ply
-# Keep test-wall.glb and test-scan.ply — tiny test assets for local dev
+# Keep test-scan.ply — a tiny test asset for local dev. The generated walls
+# and holds (apps/web/public/{walls,holds}) are small and committed.
 # Production GLBs from mesh-processor are stored in S3, not the repo
 
 # ── AWS / cloud ──────────────────────────────────────────────────────────────
