@@ -10,24 +10,54 @@ import (
 )
 
 type CreateRouteInput struct {
-	GymID    string `json:"gymId"`
-	SetterID string `json:"setterId"`
-	Name     string `json:"name"`
-	Grade    string `json:"grade"`
+	WallID string `json:"wallId"`
+	Name   string `json:"name"`
+	Grade  string `json:"grade"`
 }
 
 type Gym struct {
 	ID    string  `json:"id"`
 	Name  string  `json:"name"`
+	City  string  `json:"city"`
 	Walls []*Wall `json:"walls"`
 }
 
+// An inventory hold mounted on a wall as part of a route.
 type Hold struct {
-	ID         string    `json:"id"`
-	RouteID    string    `json:"routeId"`
-	Type       HoldType  `json:"type"`
-	Color      string    `json:"color"`
-	Coordinate *Vector3d `json:"coordinate"`
+	ID              string      `json:"id"`
+	RouteID         string      `json:"routeId"`
+	InventoryItemID string      `json:"inventoryItemId"`
+	Design          *HoldDesign `json:"design"`
+	Color           string      `json:"color"`
+	ColorName       string      `json:"colorName"`
+	Position        *Vector3d   `json:"position"`
+	// Wall surface normal at position; the model's +Z is aligned to it.
+	Normal *Vector3d `json:"normal"`
+	// Spin around the normal, radians.
+	Rotation float64 `json:"rotation"`
+}
+
+// A hold shape. modelUrl is a .glb: flat back on the XY plane, +Z out of the wall, +Y up, metres.
+type HoldDesign struct {
+	ID       string   `json:"id"`
+	Name     string   `json:"name"`
+	Kind     HoldKind `json:"kind"`
+	Size     string   `json:"size"`
+	ModelURL string   `json:"modelUrl"`
+}
+
+// How many of one design, in one colour, a gym owns.
+type InventoryItem struct {
+	ID        string      `json:"id"`
+	GymID     string      `json:"gymId"`
+	Design    *HoldDesign `json:"design"`
+	Color     string      `json:"color"`
+	ColorName string      `json:"colorName"`
+	Quantity  int         `json:"quantity"`
+	// Mounted on non-archived routes.
+	OnWall int `json:"onWall"`
+	// quantity - onWall
+	Available int `json:"available"`
 }
 
 type LogTickInput struct {
@@ -40,12 +70,11 @@ type Mutation struct {
 }
 
 type PlaceHoldInput struct {
-	RouteID string   `json:"routeId"`
-	Type    HoldType `json:"type"`
-	Color   string   `json:"color"`
-	X       float64  `json:"x"`
-	Y       float64  `json:"y"`
-	Z       float64  `json:"z"`
+	RouteID         string         `json:"routeId"`
+	InventoryItemID string         `json:"inventoryItemId"`
+	Position        *Vector3DInput `json:"position"`
+	Normal          *Vector3DInput `json:"normal"`
+	Rotation        float64        `json:"rotation"`
 }
 
 type Query struct {
@@ -54,6 +83,7 @@ type Query struct {
 type Route struct {
 	ID        string  `json:"id"`
 	GymID     string  `json:"gymId"`
+	WallID    string  `json:"wallId"`
 	SetterID  string  `json:"setterId"`
 	Name      string  `json:"name"`
 	Grade     string  `json:"grade"`
@@ -82,59 +112,70 @@ type Vector3d struct {
 	Z float64 `json:"z"`
 }
 
-type Wall struct {
-	ID      string `json:"id"`
-	GymID   string `json:"gymId"`
-	Name    string `json:"name"`
-	MeshURL string `json:"meshUrl"`
+type Vector3DInput struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+	Z float64 `json:"z"`
 }
 
-type HoldType string
+type Wall struct {
+	ID         string `json:"id"`
+	GymID      string `json:"gymId"`
+	Name       string `json:"name"`
+	MeshURL    string `json:"meshUrl"`
+	RouteCount int    `json:"routeCount"`
+}
+
+type HoldKind string
 
 const (
-	HoldTypeStart  HoldType = "start"
-	HoldTypeHand   HoldType = "hand"
-	HoldTypeFoot   HoldType = "foot"
-	HoldTypeFinish HoldType = "finish"
+	HoldKindJug    HoldKind = "jug"
+	HoldKindCrimp  HoldKind = "crimp"
+	HoldKindSloper HoldKind = "sloper"
+	HoldKindPinch  HoldKind = "pinch"
+	HoldKindPocket HoldKind = "pocket"
+	HoldKindVolume HoldKind = "volume"
 )
 
-var AllHoldType = []HoldType{
-	HoldTypeStart,
-	HoldTypeHand,
-	HoldTypeFoot,
-	HoldTypeFinish,
+var AllHoldKind = []HoldKind{
+	HoldKindJug,
+	HoldKindCrimp,
+	HoldKindSloper,
+	HoldKindPinch,
+	HoldKindPocket,
+	HoldKindVolume,
 }
 
-func (e HoldType) IsValid() bool {
+func (e HoldKind) IsValid() bool {
 	switch e {
-	case HoldTypeStart, HoldTypeHand, HoldTypeFoot, HoldTypeFinish:
+	case HoldKindJug, HoldKindCrimp, HoldKindSloper, HoldKindPinch, HoldKindPocket, HoldKindVolume:
 		return true
 	}
 	return false
 }
 
-func (e HoldType) String() string {
+func (e HoldKind) String() string {
 	return string(e)
 }
 
-func (e *HoldType) UnmarshalGQL(v any) error {
+func (e *HoldKind) UnmarshalGQL(v any) error {
 	str, ok := v.(string)
 	if !ok {
 		return fmt.Errorf("enums must be strings")
 	}
 
-	*e = HoldType(str)
+	*e = HoldKind(str)
 	if !e.IsValid() {
-		return fmt.Errorf("%s is not a valid HoldType", str)
+		return fmt.Errorf("%s is not a valid HoldKind", str)
 	}
 	return nil
 }
 
-func (e HoldType) MarshalGQL(w io.Writer) {
+func (e HoldKind) MarshalGQL(w io.Writer) {
 	fmt.Fprint(w, strconv.Quote(e.String()))
 }
 
-func (e *HoldType) UnmarshalJSON(b []byte) error {
+func (e *HoldKind) UnmarshalJSON(b []byte) error {
 	s, err := strconv.Unquote(string(b))
 	if err != nil {
 		return err
@@ -142,7 +183,7 @@ func (e *HoldType) UnmarshalJSON(b []byte) error {
 	return e.UnmarshalGQL(s)
 }
 
-func (e HoldType) MarshalJSON() ([]byte, error) {
+func (e HoldKind) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil

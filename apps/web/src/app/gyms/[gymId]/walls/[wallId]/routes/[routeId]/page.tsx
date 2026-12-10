@@ -4,24 +4,25 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { apiClient, gql } from '@betadraft3d/api-client';
-import type { Hold } from '@betadraft3d/types';
-import { useAuth } from '../../hooks/useAuth';
-import { NAV_H } from '../../theme';
+import type { Hold, HoldKind } from '@betadraft3d/types';
+import { useAuth } from '../../../../../../hooks/useAuth';
+import { NAV_H, COLORS, FONT } from '../../../../../../theme';
+import { HOLD_FIELDS } from '../../../../../../lib/queries';
 
-const WallViewer = dynamic(() => import('../../components/WallViewer'), { ssr: false });
+const WallViewer = dynamic(() => import('../../../../../../components/WallViewer'), { ssr: false });
 
 // ── GraphQL ──────────────────────────────────────────────────────────────────
 
-const ROUTE_QUERY = gql`
-  query Route($id: ID!) {
-    route(id: $id) {
+const PAGE_QUERY = gql`
+  query WallRoutePage($gymId: ID!, $wallId: ID!, $routeId: ID!) {
+    gym(id: $gymId) { id name }
+    wall(id: $wallId) { id name meshUrl }
+    route(id: $routeId) {
       id setterId name grade status createdAt
-      holds { id type color coordinate { x y z } }
+      holds { ${HOLD_FIELDS} }
     }
   }
 `;
-
-const MESH_QUERY = gql`{ gyms { walls { meshUrl } } }`;
 
 const LOG_TICK_MUTATION = gql`
   mutation LogTick($input: LogTickInput!) {
@@ -53,6 +54,12 @@ interface RouteData {
   holds: Hold[];
 }
 
+interface PageData {
+  gym: { id: string; name: string };
+  wall: { id: string; name: string; meshUrl: string };
+  route: RouteData;
+}
+
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
 function gradeColor(grade: string): string {
@@ -64,52 +71,45 @@ function gradeColor(grade: string): string {
   return '#ef4444';
 }
 
-const TYPE_LABEL: Record<Hold['type'], string> = {
-  start: 'Start', hand: 'Hand', foot: 'Foot', finish: 'Finish',
-};
-
 // ── Page ─────────────────────────────────────────────────────────────────────
 
-export default function RouteDetailPage({ params }: { params: { id: string } }) {
-  const { id } = params;
+export default function WallRouteDetailPage({
+  params,
+}: {
+  params: { gymId: string; wallId: string; routeId: string };
+}) {
+  const { gymId, wallId, routeId } = params;
   const router = useRouter();
   const user   = useAuth();
 
+  const [data, setData]       = useState<PageData | null>(null);
   const [route, setRoute]     = useState<RouteData | null>(null);
-  const [meshUrl, setMeshUrl] = useState<string | undefined>(undefined);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState('');
 
-  // Tick form
   const [tickOpen, setTickOpen]   = useState(false);
   const [attempts, setAttempts]   = useState(1);
   const [tickState, setTickState] = useState<'idle' | 'saving' | 'done' | 'error'>('idle');
 
-  // Edit form
   const [editOpen, setEditOpen]   = useState(false);
   const [editName, setEditName]   = useState('');
   const [editGrade, setEditGrade] = useState('');
   const [editState, setEditState] = useState<'idle' | 'saving' | 'error'>('idle');
 
-  // Archive
   const [archiveConfirm, setArchiveConfirm] = useState(false);
   const [archiveState, setArchiveState]     = useState<'idle' | 'saving' | 'error'>('idle');
 
   useEffect(() => {
-    Promise.all([
-      apiClient.request<{ route: RouteData }>(ROUTE_QUERY, { id }),
-      apiClient.request<{ gyms: { walls: { meshUrl: string }[] }[] }>(MESH_QUERY),
-    ])
-      .then(([routeData, gymData]) => {
-        setRoute(routeData.route);
-        setEditName(routeData.route.name);
-        setEditGrade(routeData.route.grade);
-        const url = gymData.gyms[0]?.walls[0]?.meshUrl;
-        if (url) setMeshUrl(url);
+    apiClient.request<PageData>(PAGE_QUERY, { gymId, wallId, routeId })
+      .then(d => {
+        setData(d);
+        setRoute(d.route);
+        setEditName(d.route.name);
+        setEditGrade(d.route.grade);
       })
       .catch(() => setError('Could not load route — is the API running on :8080?'))
       .finally(() => setLoading(false));
-  }, [id]);
+  }, [gymId, wallId, routeId]);
 
   const isOwner = !!(user && route && user.userId === route.setterId);
 
@@ -143,44 +143,41 @@ export default function RouteDetailPage({ params }: { params: { id: string } }) 
     setArchiveState('saving');
     try {
       await apiClient.request(ARCHIVE_ROUTE_MUTATION, { id: route.id });
-      router.push('/routes');
+      router.push(`/gyms/${gymId}/walls/${wallId}`);
     } catch { setArchiveState('error'); }
   }
 
-  const holdCounts = route?.holds.reduce<Partial<Record<Hold['type'], number>>>((acc, h) => {
-    acc[h.type] = (acc[h.type] ?? 0) + 1;
+  const holdCounts = route?.holds.reduce<Partial<Record<HoldKind, number>>>((acc, h) => {
+    acc[h.design.kind] = (acc[h.design.kind] ?? 0) + 1;
     return acc;
   }, {}) ?? {};
 
-  // ── Render ────────────────────────────────────────────────────────────────
-
-  if (loading) return <div style={{ ...centerStyle, color: '#6b7280' }}>Loading…</div>;
-
-  if (error || !route) return (
+  if (loading) return <div style={centerStyle}>Loading…</div>;
+  if (error || !data || !route) return (
     <div style={centerStyle}>
-      <div style={{ color: '#ef4444', marginBottom: 12 }}>{error || 'Route not found.'}</div>
-      <Link href="/routes" style={backLink}>← Back to routes</Link>
+      <div style={{ color: COLORS.red, marginBottom: 12 }}>{error || 'Route not found.'}</div>
+      <Link href={`/gyms/${gymId}/walls/${wallId}`} style={backLink}>← Back to wall</Link>
     </div>
   );
 
+  const color = gradeColor(route.grade);
+
   return (
     <div style={{ position: 'relative', width: '100%', height: `calc(100vh - ${NAV_H}px)` }}>
-      <WallViewer meshUrl={meshUrl} holds={route.holds} readOnly />
+      <WallViewer meshUrl={data.wall.meshUrl} holds={route.holds} readOnly />
 
       <div style={panelStyle}>
-        <Link href="/routes" style={backLink}>← Routes</Link>
+        <Link href={`/gyms/${gymId}/walls/${wallId}`} style={backLink}>← {data.wall.name}</Link>
 
         {/* Route header */}
         <div style={{ marginTop: 10, marginBottom: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-            <span style={gradeBadge(route.grade)}>{route.grade}</span>
-            {route.status === 'archived' && (
-              <span style={archivedBadge}>Archived</span>
-            )}
-            <span style={{ fontSize: 14, fontWeight: 700, color: '#f3f4f6' }}>{route.name}</span>
+            <span style={gradeBadge(color)}>{route.grade}</span>
+            {route.status === 'archived' && <span style={archivedBadge}>Archived</span>}
+            <span style={{ fontSize: 14, fontWeight: 700, color: COLORS.text }}>{route.name}</span>
           </div>
-          <div style={{ fontSize: 11, color: '#6b7280' }}>
-            {new Date(route.createdAt).toLocaleDateString()}
+          <div style={{ fontSize: 11, color: COLORS.muted }}>
+            {data.wall.name} · {new Date(route.createdAt).toLocaleDateString()}
           </div>
         </div>
 
@@ -188,80 +185,46 @@ export default function RouteDetailPage({ params }: { params: { id: string } }) 
         {route.holds.length > 0 && (
           <div style={sectionStyle}>
             <div style={labelStyle}>Holds ({route.holds.length})</div>
-            {(Object.entries(holdCounts) as [Hold['type'], number][]).map(([type, count]) => (
-              <div key={type} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 3 }}>
-                <span style={{ color: '#9ca3af' }}>{TYPE_LABEL[type]}</span>
-                <span style={{ color: '#6b7280' }}>{count}</span>
+            {(Object.entries(holdCounts) as [HoldKind, number][]).map(([kind, count]) => (
+              <div key={kind} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 3 }}>
+                <span style={{ color: '#9ca3af', textTransform: 'capitalize' }}>{kind}{count !== 1 ? 's' : ''}</span>
+                <span style={{ color: COLORS.dim }}>{count}</span>
               </div>
             ))}
           </div>
         )}
 
-        {/* Setter controls — only shown to owning setter on non-archived routes */}
+        {/* Setter controls */}
         {isOwner && route.status !== 'archived' && (
           <div style={sectionStyle}>
             <div style={labelStyle}>Setter Controls</div>
-
-            {/* Edit form */}
             {editOpen ? (
               <div>
-                <input
-                  value={editName}
-                  onChange={e => setEditName(e.target.value)}
-                  placeholder="Route name"
-                  style={inputStyle}
-                />
-                <input
-                  value={editGrade}
-                  onChange={e => setEditGrade(e.target.value)}
-                  placeholder="Grade (e.g. V4)"
-                  style={{ ...inputStyle, marginTop: 6 }}
-                />
-                {editState === 'error' && (
-                  <div style={{ fontSize: 10, color: '#ef4444', marginTop: 4 }}>Save failed.</div>
-                )}
+                <input value={editName} onChange={e => setEditName(e.target.value)} placeholder="Route name" style={inputStyle} />
+                <input value={editGrade} onChange={e => setEditGrade(e.target.value)} placeholder="Grade" style={{ ...inputStyle, marginTop: 6 }} />
+                {editState === 'error' && <div style={{ fontSize: 10, color: COLORS.red, marginTop: 4 }}>Save failed.</div>}
                 <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
-                  <button onClick={() => { setEditOpen(false); setEditState('idle'); }} style={ghostBtn}>
-                    Cancel
-                  </button>
-                  <button
-                    onClick={handleUpdateRoute}
-                    disabled={editState === 'saving'}
-                    style={{ ...primaryBtn, flex: 1 }}
-                  >
+                  <button onClick={() => { setEditOpen(false); setEditState('idle'); }} style={ghostBtn}>Cancel</button>
+                  <button onClick={handleUpdateRoute} disabled={editState === 'saving'} style={{ ...primaryBtn, flex: 1 }}>
                     {editState === 'saving' ? 'Saving…' : 'Save'}
                   </button>
                 </div>
               </div>
             ) : archiveConfirm ? (
               <div>
-                <div style={{ fontSize: 11, color: '#9ca3af', marginBottom: 8 }}>
-                  Remove from public list?
-                </div>
-                {archiveState === 'error' && (
-                  <div style={{ fontSize: 10, color: '#ef4444', marginBottom: 6 }}>Archive failed.</div>
-                )}
+                <div style={{ fontSize: 11, color: '#9ca3af', marginBottom: 8 }}>Remove from public list?</div>
+                {archiveState === 'error' && <div style={{ fontSize: 10, color: COLORS.red, marginBottom: 6 }}>Archive failed.</div>}
                 <div style={{ display: 'flex', gap: 6 }}>
-                  <button onClick={() => setArchiveConfirm(false)} style={ghostBtn}>
-                    Cancel
-                  </button>
-                  <button
-                    onClick={handleArchive}
-                    disabled={archiveState === 'saving'}
-                    style={{ ...dangerBtn, flex: 1 }}
-                  >
+                  <button onClick={() => setArchiveConfirm(false)} style={ghostBtn}>Cancel</button>
+                  <button onClick={handleArchive} disabled={archiveState === 'saving'} style={{ ...dangerBtn, flex: 1 }}>
                     {archiveState === 'saving' ? 'Archiving…' : 'Confirm'}
                   </button>
                 </div>
               </div>
             ) : (
               <div style={{ display: 'flex', gap: 6 }}>
-                <button onClick={() => setEditOpen(true)} style={{ ...ghostBtn, flex: 1 }}>
-                  Edit
-                </button>
-                <button onClick={() => setArchiveConfirm(true)} style={{ ...dangerBtn, flex: 1 }}>
-                  Archive
-                </button>
+                <button onClick={() => setEditOpen(true)} style={{ ...ghostBtn, flex: 1 }}>Edit</button>
+                <button onClick={() => setArchiveConfirm(true)} style={{ ...dangerBtn, flex: 1 }}>Archive</button>
               </div>
             )}
           </div>
@@ -270,14 +233,14 @@ export default function RouteDetailPage({ params }: { params: { id: string } }) 
         {/* Tick section */}
         <div style={sectionStyle}>
           {!user ? (
-            <div style={{ fontSize: 11, color: '#4b5563' }}>
-              <Link href="/login" style={{ color: '#f97316', textDecoration: 'none' }}>Sign in</Link>
+            <div style={{ fontSize: 11, color: COLORS.dim }}>
+              <Link href="/login" style={{ color: COLORS.orange, textDecoration: 'none' }}>Sign in</Link>
               {' '}to log a tick.
             </div>
           ) : route.status === 'archived' ? (
-            <div style={{ fontSize: 11, color: '#4b5563' }}>Archived — ticks disabled.</div>
+            <div style={{ fontSize: 11, color: COLORS.dim }}>Archived — ticks disabled.</div>
           ) : tickState === 'done' ? (
-            <div style={{ fontSize: 12, color: '#22c55e' }}>
+            <div style={{ fontSize: 12, color: COLORS.green }}>
               ✓ Tick logged! ({attempts} attempt{attempts !== 1 ? 's' : ''})
               <button onClick={() => { setTickState('idle'); setTickOpen(false); setAttempts(1); }} style={resetBtn}>
                 Log another
@@ -298,16 +261,10 @@ export default function RouteDetailPage({ params }: { params: { id: string } }) 
                       </button>
                     ))}
                   </div>
-                  <button
-                    onClick={handleLogTick}
-                    disabled={tickState === 'saving'}
-                    style={confirmBtn(tickState === 'saving')}
-                  >
+                  <button onClick={handleLogTick} disabled={tickState === 'saving'} style={confirmBtn(tickState === 'saving')}>
                     {tickState === 'saving' ? 'Saving…' : 'Confirm'}
                   </button>
-                  {tickState === 'error' && (
-                    <div style={{ fontSize: 11, color: '#ef4444', marginTop: 6 }}>Failed — try again.</div>
-                  )}
+                  {tickState === 'error' && <div style={{ fontSize: 11, color: COLORS.red, marginTop: 6 }}>Failed — try again.</div>}
                 </div>
               )}
             </>
@@ -322,31 +279,29 @@ export default function RouteDetailPage({ params }: { params: { id: string } }) 
 
 const centerStyle: React.CSSProperties = {
   display: 'flex', flexDirection: 'column', alignItems: 'center',
-  justifyContent: 'center', height: `calc(100vh - ${NAV_H}px)`, background: '#0d0d14',
-  fontFamily: "'Menlo', 'Consolas', monospace", color: '#e5e7eb',
+  justifyContent: 'center', height: `calc(100vh - ${NAV_H}px)`, background: COLORS.bg,
+  fontFamily: FONT, color: COLORS.muted,
 };
 
 const panelStyle: React.CSSProperties = {
   position: 'absolute', top: 16, right: 16, width: 220,
-  background: 'rgba(13,13,20,0.90)', border: '1px solid rgba(255,255,255,0.07)',
+  background: 'rgba(13,13,20,0.90)', border: `1px solid ${COLORS.border}`,
   borderRadius: 10, padding: '14px 14px', backdropFilter: 'blur(10px)',
-  fontFamily: "'Menlo', 'Consolas', monospace", fontSize: 12,
-  color: '#e5e7eb', userSelect: 'none',
+  fontFamily: FONT, fontSize: 12, color: COLORS.text, userSelect: 'none',
 };
 
-const backLink: React.CSSProperties = { fontSize: 11, color: '#4b5563', textDecoration: 'none' };
+const backLink: React.CSSProperties = { fontSize: 11, color: COLORS.dim, textDecoration: 'none' };
 
 const sectionStyle: React.CSSProperties = {
-  borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: 10, marginTop: 10,
+  borderTop: `1px solid ${COLORS.border}`, paddingTop: 10, marginTop: 10,
 };
 
 const labelStyle: React.CSSProperties = {
-  fontSize: 10, color: '#4b5563', textTransform: 'uppercase',
+  fontSize: 10, color: COLORS.dim, textTransform: 'uppercase',
   letterSpacing: '0.12em', marginBottom: 6,
 };
 
-function gradeBadge(grade: string): React.CSSProperties {
-  const color = gradeColor(grade);
+function gradeBadge(color: string): React.CSSProperties {
   return {
     display: 'inline-block', padding: '2px 7px', borderRadius: 4,
     fontSize: 11, fontWeight: 700,
@@ -357,15 +312,14 @@ function gradeBadge(grade: string): React.CSSProperties {
 const archivedBadge: React.CSSProperties = {
   display: 'inline-block', padding: '2px 6px', borderRadius: 4,
   fontSize: 10, fontWeight: 700, letterSpacing: '0.06em',
-  background: 'rgba(107,114,128,0.15)', color: '#6b7280',
+  background: 'rgba(107,114,128,0.15)', color: COLORS.muted,
   border: '1px solid rgba(107,114,128,0.3)',
 };
 
 const inputStyle: React.CSSProperties = {
   width: '100%', boxSizing: 'border-box', padding: '6px 8px',
-  background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.10)',
-  borderRadius: 5, color: '#f3f4f6', fontFamily: 'inherit', fontSize: 12,
-  outline: 'none',
+  background: 'rgba(255,255,255,0.05)', border: `1px solid ${COLORS.border}`,
+  borderRadius: 5, color: '#f3f4f6', fontFamily: 'inherit', fontSize: 12, outline: 'none',
 };
 
 const baseBtn: React.CSSProperties = {
@@ -373,31 +327,25 @@ const baseBtn: React.CSSProperties = {
   fontSize: 11, fontWeight: 700, fontFamily: 'inherit',
 };
 
-const ghostBtn: React.CSSProperties = {
-  ...baseBtn, background: 'rgba(255,255,255,0.06)', color: '#9ca3af',
-};
-
-const primaryBtn: React.CSSProperties = {
-  ...baseBtn, background: '#f97316', color: '#fff',
-};
-
+const ghostBtn: React.CSSProperties = { ...baseBtn, background: 'rgba(255,255,255,0.06)', color: '#9ca3af' };
+const primaryBtn: React.CSSProperties = { ...baseBtn, background: COLORS.orange, color: '#fff' };
 const dangerBtn: React.CSSProperties = {
-  ...baseBtn, background: 'rgba(239,68,68,0.15)', color: '#ef4444',
+  ...baseBtn, background: 'rgba(239,68,68,0.15)', color: COLORS.red,
   border: '1px solid rgba(239,68,68,0.3)',
 };
 
 const tickBtn: React.CSSProperties = {
   width: '100%', padding: '7px 0', borderRadius: 6, border: 'none',
   cursor: 'pointer', fontSize: 12, fontWeight: 700, fontFamily: 'inherit',
-  background: '#f97316', color: '#fff',
+  background: COLORS.orange, color: '#fff',
 };
 
 function attemptBtn(active: boolean): React.CSSProperties {
   return {
     flex: 1, padding: '5px 0', borderRadius: 5,
-    border: `1px solid ${active ? '#f97316' : 'rgba(255,255,255,0.08)'}`,
-    background: active ? '#f9731622' : 'rgba(255,255,255,0.03)',
-    color: active ? '#f97316' : '#6b7280',
+    border: `1px solid ${active ? COLORS.orange : COLORS.border}`,
+    background: active ? `${COLORS.orange}22` : COLORS.surface,
+    color: active ? COLORS.orange : COLORS.dim,
     fontWeight: active ? 700 : 400, fontFamily: 'inherit', fontSize: 11, cursor: 'pointer',
   };
 }
@@ -407,13 +355,13 @@ function confirmBtn(disabled: boolean): React.CSSProperties {
     width: '100%', padding: '7px 0', borderRadius: 6, border: 'none',
     cursor: disabled ? 'not-allowed' : 'pointer',
     fontSize: 12, fontWeight: 700, fontFamily: 'inherit',
-    background: disabled ? 'rgba(255,255,255,0.06)' : '#22c55e',
-    color: disabled ? '#4b5563' : '#fff',
+    background: disabled ? 'rgba(255,255,255,0.06)' : COLORS.green,
+    color: disabled ? COLORS.dim : '#fff',
   };
 }
 
 const resetBtn: React.CSSProperties = {
   display: 'block', marginTop: 8, background: 'none', border: 'none',
-  color: '#6b7280', fontSize: 11, fontFamily: 'inherit',
+  color: COLORS.dim, fontSize: 11, fontFamily: 'inherit',
   cursor: 'pointer', padding: 0, textDecoration: 'underline',
 };

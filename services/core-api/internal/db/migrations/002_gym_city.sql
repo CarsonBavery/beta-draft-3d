@@ -1,0 +1,3 @@
+-- Phase 15: Add city column to gyms
+ALTER TABLE gyms ADD COLUMN IF NOT EXISTS city TEXT NOT NULL DEFAULT '';
+UPDATE gyms SET city = 'Seattle' WHERE id = '00000000-0000-0000-0000-000000000010';
