@@ -51,9 +51,11 @@ npm install
 # Apply schema
 psql -U postgres -h 127.0.0.1 -d betadraft3d -f services/core-api/internal/db/schema.sql
 
-# Apply seed data (dev gym, wall, setter account)
+# Apply seed data (dev gym, walls, setter account, hold library + inventory)
 psql -U postgres -h 127.0.0.1 -d betadraft3d -f services/core-api/internal/db/seed.sql
 ```
+
+Upgrading an existing dev database instead? Apply the files in `services/core-api/internal/db/migrations/` in order, then re-run `seed.sql` (it is idempotent).
 
 Default connection string: `postgres://postgres:betadraft_dev@localhost:5432/betadraft3d?sslmode=disable`
 
@@ -99,6 +101,7 @@ Dev credentials are pre-filled: `setter@verticalworld.com` / `betadraft_dev`
 | `/` | Setter workspace — 3D wall, create routes, place holds (sign in to set) |
 | `/gyms` | Gym finder |
 | `/gyms/[gymId]` | Gym detail — walls with route counts |
+| `/gyms/[gymId]/holds` | Hold library — every hold the gym owns, with on-wall / free counts |
 | `/gyms/[gymId]/walls/[wallId]` | 3D wall viewer + route list |
 | `/gyms/[gymId]/walls/[wallId]/routes/[routeId]` | Route detail + tick logging |
 | `/login` | Login page |
@@ -124,6 +127,14 @@ node scripts/gen-test-wall.mjs
 ```
 
 Writes `apps/web/public/test-wall.glb` (a 4m × 6m flat plane, ~1 kB).
+
+### Generating the hold library models
+
+```bash
+node scripts/gen-holds.mjs
+```
+
+Writes original, procedurally shaped holds (jugs, crimps, slopers, pinches, pockets, volumes) to `apps/web/public/holds/*.glb`. The `DESIGNS` list in the script must match the `hold_designs` rows in `seed.sql`. Any hold model — generated or uploaded — follows one convention: flat back on the XY plane, +Z out of the wall, +Y up, metres. The viewer aligns +Z to the wall's surface normal when a setter mounts it.
 
 ### Killing stale dev servers (Windows / Git Bash)
 

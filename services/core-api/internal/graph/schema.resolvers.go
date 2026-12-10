@@ -8,38 +8,126 @@ package graph
 import (
 	"context"
 	"errors"
+	"fmt"
+	"math"
 
 	"github.com/betadraft3d/core-api/internal/auth"
 	"github.com/betadraft3d/core-api/internal/graph/model"
+	pgx "github.com/jackc/pgx/v5"
 )
 
 // CreateRoute is the resolver for the createRoute field.
 func (r *mutationResolver) CreateRoute(ctx context.Context, input model.CreateRouteInput) (*model.Route, error) {
+	user := auth.UserFromContext(ctx)
+	if user == nil {
+		return nil, errors.New("sign in to create routes")
+	}
+	// gym_id is taken from the wall so the two can never disagree.
 	rt := &model.Route{Holds: []*model.Hold{}}
 	err := scanRoute(rt, r.DB.QueryRow(ctx,
 		`INSERT INTO routes (gym_id, wall_id, setter_id, name, grade)
-		 VALUES ($1, $2, $3, $4, $5)
+		 SELECT gym_id, id, $2, $3, $4 FROM walls WHERE id = $1
 		 RETURNING `+routeColumns,
-		input.GymID, input.WallID, input.SetterID, input.Name, input.Grade,
+		input.WallID, user.UserID, input.Name, input.Grade,
 	))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, errors.New("wall not found")
+	}
 	return rt, err
 }
 
 // PlaceHold is the resolver for the placeHold field.
 func (r *mutationResolver) PlaceHold(ctx context.Context, input model.PlaceHoldInput) (*model.Hold, error) {
-	h := &model.Hold{Coordinate: &model.Vector3d{}}
-	var holdType string
-	err := r.DB.QueryRow(ctx,
-		`INSERT INTO holds (route_id, type, color, x, y, z)
-		 VALUES ($1, $2, $3, $4, $5, $6)
-		 RETURNING id::text, route_id::text, type, color, x, y, z`,
-		input.RouteID, string(input.Type), input.Color, input.X, input.Y, input.Z,
-	).Scan(&h.ID, &h.RouteID, &holdType, &h.Color, &h.Coordinate.X, &h.Coordinate.Y, &h.Coordinate.Z)
+	user := auth.UserFromContext(ctx)
+	if user == nil {
+		return nil, errors.New("sign in to place holds")
+	}
+	n := input.Normal
+	nLen := math.Sqrt(n.X*n.X + n.Y*n.Y + n.Z*n.Z)
+	if nLen < 1e-6 {
+		return nil, errors.New("normal must be non-zero")
+	}
+
+	tx, err := r.DB.Begin(ctx)
 	if err != nil {
 		return nil, err
 	}
-	h.Type = model.HoldType(holdType)
-	return h, nil
+	defer tx.Rollback(ctx)
+
+	// The route must be the caller's own, and not archived.
+	var gymID string
+	err = tx.QueryRow(ctx,
+		`SELECT gym_id::text FROM routes WHERE id = $1 AND setter_id = $2 AND status <> 'archived'`,
+		input.RouteID, user.UserID,
+	).Scan(&gymID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, errors.New("route not found or not yours")
+	} else if err != nil {
+		return nil, err
+	}
+
+	// Lock the inventory row so two setters can't both take the last free hold.
+	var quantity, onWall int
+	var label string
+	err = tx.QueryRow(ctx,
+		`SELECT i.quantity, i.color_name || ' ' || d.name
+		   FROM hold_inventory i JOIN hold_designs d ON d.id = i.design_id
+		  WHERE i.id = $1 AND i.gym_id = $2
+		    FOR UPDATE OF i`,
+		input.InventoryItemID, gymID,
+	).Scan(&quantity, &label)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, errors.New("hold is not in this gym's inventory")
+	} else if err != nil {
+		return nil, err
+	}
+	if err := tx.QueryRow(ctx,
+		`SELECT COUNT(*) FROM placed_holds ph JOIN routes r ON r.id = ph.route_id
+		  WHERE ph.inventory_id = $1 AND r.status <> 'archived'`,
+		input.InventoryItemID,
+	).Scan(&onWall); err != nil {
+		return nil, err
+	}
+	if onWall >= quantity {
+		return nil, fmt.Errorf("no %s left: all %d are on the wall", label, quantity)
+	}
+
+	var id string
+	if err := tx.QueryRow(ctx,
+		`INSERT INTO placed_holds (route_id, inventory_id, x, y, z, nx, ny, nz, rotation)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		 RETURNING id::text`,
+		input.RouteID, input.InventoryItemID,
+		input.Position.X, input.Position.Y, input.Position.Z,
+		n.X/nLen, n.Y/nLen, n.Z/nLen, input.Rotation,
+	).Scan(&id); err != nil {
+		return nil, err
+	}
+
+	h, err := holdByID(ctx, tx, id)
+	if err != nil {
+		return nil, err
+	}
+	return h, tx.Commit(ctx)
+}
+
+// RemoveHold is the resolver for the removeHold field.
+func (r *mutationResolver) RemoveHold(ctx context.Context, id string) (string, error) {
+	user := auth.UserFromContext(ctx)
+	if user == nil {
+		return "", errors.New("sign in to remove holds")
+	}
+	var removed string
+	err := r.DB.QueryRow(ctx,
+		`DELETE FROM placed_holds ph USING routes r
+		  WHERE ph.id = $1 AND r.id = ph.route_id AND r.setter_id = $2
+		  RETURNING ph.id::text`,
+		id, user.UserID,
+	).Scan(&removed)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", errors.New("hold not found or not yours")
+	}
+	return removed, err
 }
 
 // LogTick is the resolver for the logTick field.
@@ -197,6 +285,26 @@ func (r *queryResolver) Route(ctx context.Context, id string) (*model.Route, err
 	}
 	rt.Holds, err = holdsForRoute(ctx, r.DB, rt.ID)
 	return rt, err
+}
+
+// HoldInventory is the resolver for the holdInventory field.
+func (r *queryResolver) HoldInventory(ctx context.Context, gymID string) ([]*model.InventoryItem, error) {
+	rows, err := r.DB.Query(ctx,
+		inventorySelect+` WHERE i.gym_id = $1 ORDER BY d.kind, d.name, i.color_name`, gymID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := []*model.InventoryItem{}
+	for rows.Next() {
+		it, err := scanInventory(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, it)
+	}
+	return out, rows.Err()
 }
 
 // Mutation returns MutationResolver implementation.

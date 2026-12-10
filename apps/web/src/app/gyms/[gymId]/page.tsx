@@ -56,6 +56,9 @@ export default function GymDetailPage({ params }: { params: { gymId: string } })
       <div style={{ marginBottom: 28 }}>
         <h1 style={h1Style}>{gym.name}</h1>
         <div style={{ fontSize: 12, color: COLORS.muted, marginTop: 4 }}>{gym.city}</div>
+        <Link href={`/gyms/${gym.id}/holds`} style={{ ...viewLinkStyle, display: 'inline-block', marginTop: 12, textDecoration: 'none' }}>
+          Hold library →
+        </Link>
       </div>
 
       <div style={sectionLabelStyle}>Walls</div>

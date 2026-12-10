@@ -18,14 +18,90 @@ INSERT INTO routes (id, gym_id, wall_id, setter_id, name, grade, created_at) VAL
   ('00000000-0000-0000-0000-000000000031', '00000000-0000-0000-0000-000000000010', '00000000-0000-0000-0000-000000000020', '00000000-0000-0000-0000-000000000001', 'Crimpy Traverse', 'V5', '2026-06-10T14:30:00Z')
 ON CONFLICT (id) DO UPDATE SET wall_id = EXCLUDED.wall_id;
 
-INSERT INTO holds (id, route_id, type, color, x, y, z) VALUES
-  ('00000000-0000-0000-0000-000000000040', '00000000-0000-0000-0000-000000000030', 'start',  '#22c55e', -1.5, -2.0, 0.15),
-  ('00000000-0000-0000-0000-000000000041', '00000000-0000-0000-0000-000000000030', 'hand',   '#3b82f6', -0.8, -0.5, 0.15),
-  ('00000000-0000-0000-0000-000000000042', '00000000-0000-0000-0000-000000000030', 'hand',   '#3b82f6',  0.5,  1.0, 0.15),
-  ('00000000-0000-0000-0000-000000000043', '00000000-0000-0000-0000-000000000030', 'finish', '#ef4444',  0.2,  2.5, 0.15),
-  ('00000000-0000-0000-0000-000000000044', '00000000-0000-0000-0000-000000000031', 'start',  '#22c55e', -1.8, -1.5, 0.15),
-  ('00000000-0000-0000-0000-000000000045', '00000000-0000-0000-0000-000000000031', 'hand',   '#3b82f6', -0.6, -0.2, 0.15),
-  ('00000000-0000-0000-0000-000000000046', '00000000-0000-0000-0000-000000000031', 'foot',   '#eab308',  0.1,  0.8, 0.15),
-  ('00000000-0000-0000-0000-000000000047', '00000000-0000-0000-0000-000000000031', 'hand',   '#3b82f6',  1.2,  1.5, 0.15),
-  ('00000000-0000-0000-0000-000000000048', '00000000-0000-0000-0000-000000000031', 'finish', '#ef4444',  1.5,  2.8, 0.15)
+-- ── Hold library ────────────────────────────────────────────────────────────
+-- Starter catalogue (gym_id NULL). Models come from scripts/gen-holds.mjs.
+-- IDs are md5-derived so re-running the seed is idempotent.
+
+INSERT INTO hold_designs (id, gym_id, name, kind, size, model_url)
+SELECT md5('design-' || slug)::uuid, NULL, name, kind, size, '/holds/' || slug || '.glb'
+FROM (VALUES
+  ('jug-bucket-m',    'Bucket',    'jug',    'm'),
+  ('jug-handlebar-l', 'Handlebar', 'jug',    'l'),
+  ('jug-chunk-s',     'Chunk',     'jug',    's'),
+  ('crimp-razor-xs',  'Razor',     'crimp',  'xs'),
+  ('crimp-ledge-s',   'Ledge',     'crimp',  's'),
+  ('crimp-shelf-m',   'Shelf',     'crimp',  'm'),
+  ('sloper-dome-l',   'Dome',      'sloper', 'l'),
+  ('sloper-palm-m',   'Palm',      'sloper', 'm'),
+  ('pinch-fin-m',     'Fin',       'pinch',  'm'),
+  ('pinch-tooth-s',   'Tooth',     'pinch',  's'),
+  ('pocket-mono-s',   'Mono',      'pocket', 's'),
+  ('pocket-twofer-m', 'Twofer',    'pocket', 'm'),
+  ('volume-ridge-xl', 'Ridge',     'volume', 'xl'),
+  ('volume-wedge-l',  'Wedge',     'volume', 'l')
+) AS d(slug, name, kind, size)
+ON CONFLICT (id) DO NOTHING;
+
+-- Vertical World's inventory: which designs it owns, in which colours, how many.
+INSERT INTO hold_inventory (id, gym_id, design_id, color, color_name, quantity)
+SELECT md5('inv-' || slug || '-' || color_name)::uuid,
+       '00000000-0000-0000-0000-000000000010',
+       md5('design-' || slug)::uuid,
+       color, color_name, quantity
+FROM (VALUES
+  ('jug-bucket-m',    '#22c55e', 'Green',  12),
+  ('jug-bucket-m',    '#3b82f6', 'Blue',    8),
+  ('jug-bucket-m',    '#f97316', 'Orange', 10),
+  ('jug-handlebar-l', '#22c55e', 'Green',   6),
+  ('jug-handlebar-l', '#facc15', 'Yellow',  6),
+  ('jug-chunk-s',     '#ec4899', 'Pink',   15),
+  ('jug-chunk-s',     '#22c55e', 'Green',  10),
+  ('crimp-razor-xs',  '#3b82f6', 'Blue',   20),
+  ('crimp-razor-xs',  '#1f2937', 'Black',  20),
+  ('crimp-ledge-s',   '#3b82f6', 'Blue',   14),
+  ('crimp-ledge-s',   '#a855f7', 'Purple', 12),
+  ('crimp-shelf-m',   '#ef4444', 'Red',    10),
+  ('crimp-shelf-m',   '#3b82f6', 'Blue',    6),
+  ('sloper-dome-l',   '#f3f4f6', 'White',   4),
+  ('sloper-dome-l',   '#22c55e', 'Green',   3),
+  ('sloper-palm-m',   '#facc15', 'Yellow',  8),
+  ('sloper-palm-m',   '#a855f7', 'Purple',  6),
+  ('pinch-fin-m',     '#3b82f6', 'Blue',    8),
+  ('pinch-fin-m',     '#ef4444', 'Red',     8),
+  ('pinch-tooth-s',   '#f97316', 'Orange', 10),
+  ('pocket-mono-s',   '#1f2937', 'Black',   8),
+  ('pocket-twofer-m', '#ec4899', 'Pink',    8),
+  ('pocket-twofer-m', '#3b82f6', 'Blue',    6),
+  ('volume-ridge-xl', '#f3f4f6', 'White',   2),
+  ('volume-wedge-l',  '#1f2937', 'Black',   3),
+  ('volume-wedge-l',  '#f3f4f6', 'White',   2)
+) AS i(slug, color, color_name, quantity)
+ON CONFLICT (id) DO NOTHING;
+
+-- Holds mounted on the seed routes. Main Slab's test mesh is the z = 0 plane,
+-- so every hold faces +Z.
+INSERT INTO placed_holds (id, route_id, inventory_id, x, y, z, nx, ny, nz, rotation)
+SELECT md5('placed-' || route_id || '-' || n)::uuid,
+       route_id::uuid,
+       md5('inv-' || slug || '-' || color_name)::uuid,
+       x, y, 0, 0, 0, 1, rotation
+FROM (VALUES
+  -- Green Slabs (V2): big green jugs and a sloper
+  ('00000000-0000-0000-0000-000000000030', 1, 'jug-bucket-m',    'Green', -1.50, -2.40,  0.0),
+  ('00000000-0000-0000-0000-000000000030', 2, 'jug-chunk-s',     'Green', -1.10, -1.60,  0.3),
+  ('00000000-0000-0000-0000-000000000030', 3, 'jug-handlebar-l', 'Green', -0.70, -0.70, -0.2),
+  ('00000000-0000-0000-0000-000000000030', 4, 'sloper-dome-l',   'Green', -0.20,  0.30,  0.0),
+  ('00000000-0000-0000-0000-000000000030', 5, 'jug-bucket-m',    'Green',  0.10,  1.30,  0.4),
+  ('00000000-0000-0000-0000-000000000030', 6, 'jug-chunk-s',     'Green', -0.40,  1.90, -0.5),
+  ('00000000-0000-0000-0000-000000000030', 7, 'jug-handlebar-l', 'Green',  0.20,  2.60,  0.0),
+  -- Crimpy Traverse (V5): small blue crimps and pinches moving right
+  ('00000000-0000-0000-0000-000000000031', 1, 'crimp-shelf-m',   'Blue',  -1.80, -1.30,  0.0),
+  ('00000000-0000-0000-0000-000000000031', 2, 'crimp-ledge-s',   'Blue',  -1.20, -0.90,  0.2),
+  ('00000000-0000-0000-0000-000000000031', 3, 'crimp-razor-xs',  'Blue',  -0.60, -0.50, -0.1),
+  ('00000000-0000-0000-0000-000000000031', 4, 'pinch-fin-m',     'Blue',   0.00, -0.20,  0.0),
+  ('00000000-0000-0000-0000-000000000031', 5, 'crimp-ledge-s',   'Blue',   0.60,  0.20,  0.3),
+  ('00000000-0000-0000-0000-000000000031', 6, 'crimp-razor-xs',  'Blue',   1.10,  0.70, -0.2),
+  ('00000000-0000-0000-0000-000000000031', 7, 'pocket-twofer-m', 'Blue',   1.50,  1.40,  0.0),
+  ('00000000-0000-0000-0000-000000000031', 8, 'jug-bucket-m',    'Blue',   1.60,  2.30,  0.0)
+) AS p(route_id, n, slug, color_name, x, y, rotation)
 ON CONFLICT (id) DO NOTHING;

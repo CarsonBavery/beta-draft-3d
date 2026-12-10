@@ -4,9 +4,10 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { apiClient, gql } from '@betadraft3d/api-client';
-import type { Hold } from '@betadraft3d/types';
+import type { Hold, HoldKind } from '@betadraft3d/types';
 import { useAuth } from '../../../../../../hooks/useAuth';
 import { NAV_H, COLORS, FONT } from '../../../../../../theme';
+import { HOLD_FIELDS } from '../../../../../../lib/queries';
 
 const WallViewer = dynamic(() => import('../../../../../../components/WallViewer'), { ssr: false });
 
@@ -18,7 +19,7 @@ const PAGE_QUERY = gql`
     wall(id: $wallId) { id name meshUrl }
     route(id: $routeId) {
       id setterId name grade status createdAt
-      holds { id type color coordinate { x y z } }
+      holds { ${HOLD_FIELDS} }
     }
   }
 `;
@@ -69,10 +70,6 @@ function gradeColor(grade: string): string {
   if (n <= 8) return '#f97316';
   return '#ef4444';
 }
-
-const TYPE_LABEL: Record<Hold['type'], string> = {
-  start: 'Start', hand: 'Hand', foot: 'Foot', finish: 'Finish',
-};
 
 // ── Page ─────────────────────────────────────────────────────────────────────
 
@@ -150,8 +147,8 @@ export default function WallRouteDetailPage({
     } catch { setArchiveState('error'); }
   }
 
-  const holdCounts = route?.holds.reduce<Partial<Record<Hold['type'], number>>>((acc, h) => {
-    acc[h.type] = (acc[h.type] ?? 0) + 1;
+  const holdCounts = route?.holds.reduce<Partial<Record<HoldKind, number>>>((acc, h) => {
+    acc[h.design.kind] = (acc[h.design.kind] ?? 0) + 1;
     return acc;
   }, {}) ?? {};
 
@@ -188,9 +185,9 @@ export default function WallRouteDetailPage({
         {route.holds.length > 0 && (
           <div style={sectionStyle}>
             <div style={labelStyle}>Holds ({route.holds.length})</div>
-            {(Object.entries(holdCounts) as [Hold['type'], number][]).map(([type, count]) => (
-              <div key={type} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 3 }}>
-                <span style={{ color: '#9ca3af' }}>{TYPE_LABEL[type]}</span>
+            {(Object.entries(holdCounts) as [HoldKind, number][]).map(([kind, count]) => (
+              <div key={kind} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 3 }}>
+                <span style={{ color: '#9ca3af', textTransform: 'capitalize' }}>{kind}{count !== 1 ? 's' : ''}</span>
                 <span style={{ color: COLORS.dim }}>{count}</span>
               </div>
             ))}

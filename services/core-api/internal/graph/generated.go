@@ -45,11 +45,34 @@ type ComplexityRoot struct {
 	}
 
 	Hold struct {
-		Color      func(childComplexity int) int
-		Coordinate func(childComplexity int) int
-		ID         func(childComplexity int) int
-		RouteID    func(childComplexity int) int
-		Type       func(childComplexity int) int
+		Color           func(childComplexity int) int
+		ColorName       func(childComplexity int) int
+		Design          func(childComplexity int) int
+		ID              func(childComplexity int) int
+		InventoryItemID func(childComplexity int) int
+		Normal          func(childComplexity int) int
+		Position        func(childComplexity int) int
+		Rotation        func(childComplexity int) int
+		RouteID         func(childComplexity int) int
+	}
+
+	HoldDesign struct {
+		ID       func(childComplexity int) int
+		Kind     func(childComplexity int) int
+		ModelURL func(childComplexity int) int
+		Name     func(childComplexity int) int
+		Size     func(childComplexity int) int
+	}
+
+	InventoryItem struct {
+		Available func(childComplexity int) int
+		Color     func(childComplexity int) int
+		ColorName func(childComplexity int) int
+		Design    func(childComplexity int) int
+		GymID     func(childComplexity int) int
+		ID        func(childComplexity int) int
+		OnWall    func(childComplexity int) int
+		Quantity  func(childComplexity int) int
 	}
 
 	Mutation struct {
@@ -57,16 +80,18 @@ type ComplexityRoot struct {
 		CreateRoute    func(childComplexity int, input model.CreateRouteInput) int
 		LogTick        func(childComplexity int, input model.LogTickInput) int
 		PlaceHold      func(childComplexity int, input model.PlaceHoldInput) int
+		RemoveHold     func(childComplexity int, id string) int
 		UpdateRoute    func(childComplexity int, input model.UpdateRouteInput) int
 		UpdateWallMesh func(childComplexity int, wallID string, meshURL string) int
 	}
 
 	Query struct {
-		Gym    func(childComplexity int, id string) int
-		Gyms   func(childComplexity int) int
-		Route  func(childComplexity int, id string) int
-		Routes func(childComplexity int, gymID *string, wallID *string) int
-		Wall   func(childComplexity int, id string) int
+		Gym           func(childComplexity int, id string) int
+		Gyms          func(childComplexity int) int
+		HoldInventory func(childComplexity int, gymID string) int
+		Route         func(childComplexity int, id string) int
+		Routes        func(childComplexity int, gymID *string, wallID *string) int
+		Wall          func(childComplexity int, id string) int
 	}
 
 	Route struct {
@@ -111,6 +136,7 @@ type ComplexityRoot struct {
 type MutationResolver interface {
 	CreateRoute(ctx context.Context, input model.CreateRouteInput) (*model.Route, error)
 	PlaceHold(ctx context.Context, input model.PlaceHoldInput) (*model.Hold, error)
+	RemoveHold(ctx context.Context, id string) (string, error)
 	LogTick(ctx context.Context, input model.LogTickInput) (*model.Tick, error)
 	UpdateWallMesh(ctx context.Context, wallID string, meshURL string) (*model.Wall, error)
 	UpdateRoute(ctx context.Context, input model.UpdateRouteInput) (*model.Route, error)
@@ -122,6 +148,7 @@ type QueryResolver interface {
 	Wall(ctx context.Context, id string) (*model.Wall, error)
 	Routes(ctx context.Context, gymID *string, wallID *string) ([]*model.Route, error)
 	Route(ctx context.Context, id string) (*model.Route, error)
+	HoldInventory(ctx context.Context, gymID string) ([]*model.InventoryItem, error)
 }
 
 // endregion ************************** generated!.gotpl **************************
@@ -173,30 +200,134 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Hold.Color(childComplexity), true
-	case "Hold.coordinate":
-		if e.ComplexityRoot.Hold.Coordinate == nil {
+	case "Hold.colorName":
+		if e.ComplexityRoot.Hold.ColorName == nil {
 			break
 		}
 
-		return e.ComplexityRoot.Hold.Coordinate(childComplexity), true
+		return e.ComplexityRoot.Hold.ColorName(childComplexity), true
+	case "Hold.design":
+		if e.ComplexityRoot.Hold.Design == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Hold.Design(childComplexity), true
 	case "Hold.id":
 		if e.ComplexityRoot.Hold.ID == nil {
 			break
 		}
 
 		return e.ComplexityRoot.Hold.ID(childComplexity), true
+	case "Hold.inventoryItemId":
+		if e.ComplexityRoot.Hold.InventoryItemID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Hold.InventoryItemID(childComplexity), true
+	case "Hold.normal":
+		if e.ComplexityRoot.Hold.Normal == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Hold.Normal(childComplexity), true
+	case "Hold.position":
+		if e.ComplexityRoot.Hold.Position == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Hold.Position(childComplexity), true
+	case "Hold.rotation":
+		if e.ComplexityRoot.Hold.Rotation == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Hold.Rotation(childComplexity), true
 	case "Hold.routeId":
 		if e.ComplexityRoot.Hold.RouteID == nil {
 			break
 		}
 
 		return e.ComplexityRoot.Hold.RouteID(childComplexity), true
-	case "Hold.type":
-		if e.ComplexityRoot.Hold.Type == nil {
+
+	case "HoldDesign.id":
+		if e.ComplexityRoot.HoldDesign.ID == nil {
 			break
 		}
 
-		return e.ComplexityRoot.Hold.Type(childComplexity), true
+		return e.ComplexityRoot.HoldDesign.ID(childComplexity), true
+	case "HoldDesign.kind":
+		if e.ComplexityRoot.HoldDesign.Kind == nil {
+			break
+		}
+
+		return e.ComplexityRoot.HoldDesign.Kind(childComplexity), true
+	case "HoldDesign.modelUrl":
+		if e.ComplexityRoot.HoldDesign.ModelURL == nil {
+			break
+		}
+
+		return e.ComplexityRoot.HoldDesign.ModelURL(childComplexity), true
+	case "HoldDesign.name":
+		if e.ComplexityRoot.HoldDesign.Name == nil {
+			break
+		}
+
+		return e.ComplexityRoot.HoldDesign.Name(childComplexity), true
+	case "HoldDesign.size":
+		if e.ComplexityRoot.HoldDesign.Size == nil {
+			break
+		}
+
+		return e.ComplexityRoot.HoldDesign.Size(childComplexity), true
+
+	case "InventoryItem.available":
+		if e.ComplexityRoot.InventoryItem.Available == nil {
+			break
+		}
+
+		return e.ComplexityRoot.InventoryItem.Available(childComplexity), true
+	case "InventoryItem.color":
+		if e.ComplexityRoot.InventoryItem.Color == nil {
+			break
+		}
+
+		return e.ComplexityRoot.InventoryItem.Color(childComplexity), true
+	case "InventoryItem.colorName":
+		if e.ComplexityRoot.InventoryItem.ColorName == nil {
+			break
+		}
+
+		return e.ComplexityRoot.InventoryItem.ColorName(childComplexity), true
+	case "InventoryItem.design":
+		if e.ComplexityRoot.InventoryItem.Design == nil {
+			break
+		}
+
+		return e.ComplexityRoot.InventoryItem.Design(childComplexity), true
+	case "InventoryItem.gymId":
+		if e.ComplexityRoot.InventoryItem.GymID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.InventoryItem.GymID(childComplexity), true
+	case "InventoryItem.id":
+		if e.ComplexityRoot.InventoryItem.ID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.InventoryItem.ID(childComplexity), true
+	case "InventoryItem.onWall":
+		if e.ComplexityRoot.InventoryItem.OnWall == nil {
+			break
+		}
+
+		return e.ComplexityRoot.InventoryItem.OnWall(childComplexity), true
+	case "InventoryItem.quantity":
+		if e.ComplexityRoot.InventoryItem.Quantity == nil {
+			break
+		}
+
+		return e.ComplexityRoot.InventoryItem.Quantity(childComplexity), true
 
 	case "Mutation.archiveRoute":
 		if e.ComplexityRoot.Mutation.ArchiveRoute == nil {
@@ -242,6 +373,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.PlaceHold(childComplexity, args["input"].(model.PlaceHoldInput)), true
+	case "Mutation.removeHold":
+		if e.ComplexityRoot.Mutation.RemoveHold == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_removeHold_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.RemoveHold(childComplexity, args["id"].(string)), true
 	case "Mutation.updateRoute":
 		if e.ComplexityRoot.Mutation.UpdateRoute == nil {
 			break
@@ -282,6 +424,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.Gyms(childComplexity), true
+	case "Query.holdInventory":
+		if e.ComplexityRoot.Query.HoldInventory == nil {
+			break
+		}
+
+		args, err := ec.field_Query_holdInventory_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.HoldInventory(childComplexity, args["gymId"].(string)), true
 
 	case "Query.route":
 		if e.ComplexityRoot.Query.Route == nil {
@@ -465,6 +618,7 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 		ec.unmarshalInputLogTickInput,
 		ec.unmarshalInputPlaceHoldInput,
 		ec.unmarshalInputUpdateRouteInput,
+		ec.unmarshalInputVector3DInput,
 	)
 	first := true
 
@@ -579,14 +733,60 @@ func (ec *executionContext) childFields_Hold(ctx context.Context, field graphql.
 		return ec.fieldContext_Hold_id(ctx, field)
 	case "routeId":
 		return ec.fieldContext_Hold_routeId(ctx, field)
-	case "type":
-		return ec.fieldContext_Hold_type(ctx, field)
+	case "inventoryItemId":
+		return ec.fieldContext_Hold_inventoryItemId(ctx, field)
+	case "design":
+		return ec.fieldContext_Hold_design(ctx, field)
 	case "color":
 		return ec.fieldContext_Hold_color(ctx, field)
-	case "coordinate":
-		return ec.fieldContext_Hold_coordinate(ctx, field)
+	case "colorName":
+		return ec.fieldContext_Hold_colorName(ctx, field)
+	case "position":
+		return ec.fieldContext_Hold_position(ctx, field)
+	case "normal":
+		return ec.fieldContext_Hold_normal(ctx, field)
+	case "rotation":
+		return ec.fieldContext_Hold_rotation(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type Hold", field.Name)
+}
+
+func (ec *executionContext) childFields_HoldDesign(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "id":
+		return ec.fieldContext_HoldDesign_id(ctx, field)
+	case "name":
+		return ec.fieldContext_HoldDesign_name(ctx, field)
+	case "kind":
+		return ec.fieldContext_HoldDesign_kind(ctx, field)
+	case "size":
+		return ec.fieldContext_HoldDesign_size(ctx, field)
+	case "modelUrl":
+		return ec.fieldContext_HoldDesign_modelUrl(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type HoldDesign", field.Name)
+}
+
+func (ec *executionContext) childFields_InventoryItem(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "id":
+		return ec.fieldContext_InventoryItem_id(ctx, field)
+	case "gymId":
+		return ec.fieldContext_InventoryItem_gymId(ctx, field)
+	case "design":
+		return ec.fieldContext_InventoryItem_design(ctx, field)
+	case "color":
+		return ec.fieldContext_InventoryItem_color(ctx, field)
+	case "colorName":
+		return ec.fieldContext_InventoryItem_colorName(ctx, field)
+	case "quantity":
+		return ec.fieldContext_InventoryItem_quantity(ctx, field)
+	case "onWall":
+		return ec.fieldContext_InventoryItem_onWall(ctx, field)
+	case "available":
+		return ec.fieldContext_InventoryItem_available(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type InventoryItem", field.Name)
 }
 
 func (ec *executionContext) childFields_Route(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -829,6 +1029,20 @@ func (ec *executionContext) field_Mutation_placeHold_args(ctx context.Context, r
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_removeHold_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_updateRoute_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -890,6 +1104,20 @@ func (ec *executionContext) field_Query_gym_args(ctx context.Context, rawArgs ma
 		return nil, err
 	}
 	args["id"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_holdInventory_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "gymId",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["gymId"] = arg0
 	return args, nil
 }
 
@@ -1150,27 +1378,59 @@ func (ec *executionContext) fieldContext_Hold_routeId(_ context.Context, field g
 	return graphql.NewScalarFieldContext("Hold", field, false, false, errors.New("field of type ID does not have child fields"))
 }
 
-func (ec *executionContext) _Hold_type(ctx context.Context, field graphql.CollectedField, obj *model.Hold) (ret graphql.Marshaler) {
+func (ec *executionContext) _Hold_inventoryItemId(ctx context.Context, field graphql.CollectedField, obj *model.Hold) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Hold_type(ctx, field)
+			return ec.fieldContext_Hold_inventoryItemId(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return obj.Type, nil
+			return obj.InventoryItemID, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v model.HoldType) graphql.Marshaler {
-			return ec.marshalNHoldType2githubᚗcomᚋbetadraft3dᚋcoreᚑapiᚋinternalᚋgraphᚋmodelᚐHoldType(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNID2string(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
-func (ec *executionContext) fieldContext_Hold_type(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("Hold", field, false, false, errors.New("field of type HoldType does not have child fields"))
+func (ec *executionContext) fieldContext_Hold_inventoryItemId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Hold", field, false, false, errors.New("field of type ID does not have child fields"))
+}
+
+func (ec *executionContext) _Hold_design(ctx context.Context, field graphql.CollectedField, obj *model.Hold) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Hold_design(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Design, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.HoldDesign) graphql.Marshaler {
+			return ec.marshalNHoldDesign2ᚖgithubᚗcomᚋbetadraft3dᚋcoreᚑapiᚋinternalᚋgraphᚋmodelᚐHoldDesign(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Hold_design(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Hold",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_HoldDesign(ctx, field)
+		},
+	}
+	return fc, nil
 }
 
 func (ec *executionContext) _Hold_color(ctx context.Context, field graphql.CollectedField, obj *model.Hold) (ret graphql.Marshaler) {
@@ -1196,16 +1456,39 @@ func (ec *executionContext) fieldContext_Hold_color(_ context.Context, field gra
 	return graphql.NewScalarFieldContext("Hold", field, false, false, errors.New("field of type String does not have child fields"))
 }
 
-func (ec *executionContext) _Hold_coordinate(ctx context.Context, field graphql.CollectedField, obj *model.Hold) (ret graphql.Marshaler) {
+func (ec *executionContext) _Hold_colorName(ctx context.Context, field graphql.CollectedField, obj *model.Hold) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Hold_coordinate(ctx, field)
+			return ec.fieldContext_Hold_colorName(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return obj.Coordinate, nil
+			return obj.ColorName, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Hold_colorName(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Hold", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _Hold_position(ctx context.Context, field graphql.CollectedField, obj *model.Hold) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Hold_position(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Position, nil
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.Vector3d) graphql.Marshaler {
@@ -1215,7 +1498,7 @@ func (ec *executionContext) _Hold_coordinate(ctx context.Context, field graphql.
 		true,
 	)
 }
-func (ec *executionContext) fieldContext_Hold_coordinate(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Hold_position(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "Hold",
 		Field:      field,
@@ -1226,6 +1509,369 @@ func (ec *executionContext) fieldContext_Hold_coordinate(_ context.Context, fiel
 		},
 	}
 	return fc, nil
+}
+
+func (ec *executionContext) _Hold_normal(ctx context.Context, field graphql.CollectedField, obj *model.Hold) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Hold_normal(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Normal, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.Vector3d) graphql.Marshaler {
+			return ec.marshalNVector3D2ᚖgithubᚗcomᚋbetadraft3dᚋcoreᚑapiᚋinternalᚋgraphᚋmodelᚐVector3d(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Hold_normal(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Hold",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Vector3D(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Hold_rotation(ctx context.Context, field graphql.CollectedField, obj *model.Hold) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Hold_rotation(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Rotation, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v float64) graphql.Marshaler {
+			return ec.marshalNFloat2float64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Hold_rotation(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Hold", field, false, false, errors.New("field of type Float does not have child fields"))
+}
+
+func (ec *executionContext) _HoldDesign_id(ctx context.Context, field graphql.CollectedField, obj *model.HoldDesign) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_HoldDesign_id(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNID2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_HoldDesign_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("HoldDesign", field, false, false, errors.New("field of type ID does not have child fields"))
+}
+
+func (ec *executionContext) _HoldDesign_name(ctx context.Context, field graphql.CollectedField, obj *model.HoldDesign) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_HoldDesign_name(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Name, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_HoldDesign_name(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("HoldDesign", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _HoldDesign_kind(ctx context.Context, field graphql.CollectedField, obj *model.HoldDesign) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_HoldDesign_kind(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Kind, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v model.HoldKind) graphql.Marshaler {
+			return ec.marshalNHoldKind2githubᚗcomᚋbetadraft3dᚋcoreᚑapiᚋinternalᚋgraphᚋmodelᚐHoldKind(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_HoldDesign_kind(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("HoldDesign", field, false, false, errors.New("field of type HoldKind does not have child fields"))
+}
+
+func (ec *executionContext) _HoldDesign_size(ctx context.Context, field graphql.CollectedField, obj *model.HoldDesign) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_HoldDesign_size(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Size, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_HoldDesign_size(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("HoldDesign", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _HoldDesign_modelUrl(ctx context.Context, field graphql.CollectedField, obj *model.HoldDesign) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_HoldDesign_modelUrl(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ModelURL, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_HoldDesign_modelUrl(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("HoldDesign", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _InventoryItem_id(ctx context.Context, field graphql.CollectedField, obj *model.InventoryItem) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_InventoryItem_id(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNID2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_InventoryItem_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("InventoryItem", field, false, false, errors.New("field of type ID does not have child fields"))
+}
+
+func (ec *executionContext) _InventoryItem_gymId(ctx context.Context, field graphql.CollectedField, obj *model.InventoryItem) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_InventoryItem_gymId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.GymID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNID2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_InventoryItem_gymId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("InventoryItem", field, false, false, errors.New("field of type ID does not have child fields"))
+}
+
+func (ec *executionContext) _InventoryItem_design(ctx context.Context, field graphql.CollectedField, obj *model.InventoryItem) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_InventoryItem_design(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Design, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.HoldDesign) graphql.Marshaler {
+			return ec.marshalNHoldDesign2ᚖgithubᚗcomᚋbetadraft3dᚋcoreᚑapiᚋinternalᚋgraphᚋmodelᚐHoldDesign(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_InventoryItem_design(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InventoryItem",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_HoldDesign(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InventoryItem_color(ctx context.Context, field graphql.CollectedField, obj *model.InventoryItem) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_InventoryItem_color(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Color, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_InventoryItem_color(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("InventoryItem", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _InventoryItem_colorName(ctx context.Context, field graphql.CollectedField, obj *model.InventoryItem) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_InventoryItem_colorName(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ColorName, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_InventoryItem_colorName(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("InventoryItem", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _InventoryItem_quantity(ctx context.Context, field graphql.CollectedField, obj *model.InventoryItem) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_InventoryItem_quantity(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Quantity, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_InventoryItem_quantity(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("InventoryItem", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _InventoryItem_onWall(ctx context.Context, field graphql.CollectedField, obj *model.InventoryItem) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_InventoryItem_onWall(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.OnWall, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_InventoryItem_onWall(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("InventoryItem", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _InventoryItem_available(ctx context.Context, field graphql.CollectedField, obj *model.InventoryItem) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_InventoryItem_available(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Available, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_InventoryItem_available(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("InventoryItem", field, false, false, errors.New("field of type Int does not have child fields"))
 }
 
 func (ec *executionContext) _Mutation_createRoute(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
@@ -1310,6 +1956,50 @@ func (ec *executionContext) fieldContext_Mutation_placeHold(ctx context.Context,
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Mutation_placeHold_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_removeHold(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_removeHold(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().RemoveHold(ctx, fc.Args["id"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNID2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_removeHold(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type ID does not have child fields")
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_removeHold_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -1694,6 +2384,50 @@ func (ec *executionContext) fieldContext_Query_route(ctx context.Context, field 
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Query_route_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_holdInventory(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_holdInventory(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().HoldInventory(ctx, fc.Args["gymId"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.InventoryItem) graphql.Marshaler {
+			return ec.marshalNInventoryItem2ᚕᚖgithubᚗcomᚋbetadraft3dᚋcoreᚑapiᚋinternalᚋgraphᚋmodelᚐInventoryItemᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_holdInventory(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_InventoryItem(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_holdInventory_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -3361,20 +4095,13 @@ func (ec *executionContext) unmarshalInputCreateRouteInput(ctx context.Context, 
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"gymId", "wallId", "setterId", "name", "grade"}
+	fieldsInOrder := [...]string{"wallId", "name", "grade"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
 			continue
 		}
 		switch k {
-		case "gymId":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("gymId"))
-			data, err := ec.unmarshalNID2string(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.GymID = data
 		case "wallId":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("wallId"))
 			data, err := ec.unmarshalNID2string(ctx, v)
@@ -3382,13 +4109,6 @@ func (ec *executionContext) unmarshalInputCreateRouteInput(ctx context.Context, 
 				return it, err
 			}
 			it.WallID = data
-		case "setterId":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("setterId"))
-			data, err := ec.unmarshalNID2string(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.SetterID = data
 		case "name":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("name"))
 			data, err := ec.unmarshalNString2string(ctx, v)
@@ -3463,7 +4183,7 @@ func (ec *executionContext) unmarshalInputPlaceHoldInput(ctx context.Context, ob
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"routeId", "type", "color", "x", "y", "z"}
+	fieldsInOrder := [...]string{"routeId", "inventoryItemId", "position", "normal", "rotation"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -3477,41 +4197,34 @@ func (ec *executionContext) unmarshalInputPlaceHoldInput(ctx context.Context, ob
 				return it, err
 			}
 			it.RouteID = data
-		case "type":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("type"))
-			data, err := ec.unmarshalNHoldType2githubᚗcomᚋbetadraft3dᚋcoreᚑapiᚋinternalᚋgraphᚋmodelᚐHoldType(ctx, v)
+		case "inventoryItemId":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("inventoryItemId"))
+			data, err := ec.unmarshalNID2string(ctx, v)
 			if err != nil {
 				return it, err
 			}
-			it.Type = data
-		case "color":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("color"))
-			data, err := ec.unmarshalNString2string(ctx, v)
+			it.InventoryItemID = data
+		case "position":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("position"))
+			data, err := ec.unmarshalNVector3DInput2ᚖgithubᚗcomᚋbetadraft3dᚋcoreᚑapiᚋinternalᚋgraphᚋmodelᚐVector3DInput(ctx, v)
 			if err != nil {
 				return it, err
 			}
-			it.Color = data
-		case "x":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("x"))
+			it.Position = data
+		case "normal":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("normal"))
+			data, err := ec.unmarshalNVector3DInput2ᚖgithubᚗcomᚋbetadraft3dᚋcoreᚑapiᚋinternalᚋgraphᚋmodelᚐVector3DInput(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Normal = data
+		case "rotation":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("rotation"))
 			data, err := ec.unmarshalNFloat2float64(ctx, v)
 			if err != nil {
 				return it, err
 			}
-			it.X = data
-		case "y":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("y"))
-			data, err := ec.unmarshalNFloat2float64(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.Y = data
-		case "z":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("z"))
-			data, err := ec.unmarshalNFloat2float64(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.Z = data
+			it.Rotation = data
 		}
 	}
 	return it, nil
@@ -3556,6 +4269,50 @@ func (ec *executionContext) unmarshalInputUpdateRouteInput(ctx context.Context, 
 				return it, err
 			}
 			it.Grade = data
+		}
+	}
+	return it, nil
+}
+
+func (ec *executionContext) unmarshalInputVector3DInput(ctx context.Context, obj any) (model.Vector3DInput, error) {
+	var it model.Vector3DInput
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"x", "y", "z"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "x":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("x"))
+			data, err := ec.unmarshalNFloat2float64(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.X = data
+		case "y":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("y"))
+			data, err := ec.unmarshalNFloat2float64(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Y = data
+		case "z":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("z"))
+			data, err := ec.unmarshalNFloat2float64(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Z = data
 		}
 	}
 	return it, nil
@@ -3644,8 +4401,13 @@ func (ec *executionContext) _Hold(ctx context.Context, sel ast.SelectionSet, obj
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "type":
-			out.Values[i] = ec._Hold_type(ctx, field, obj)
+		case "inventoryItemId":
+			out.Values[i] = ec._Hold_inventoryItemId(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "design":
+			out.Values[i] = ec._Hold_design(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -3654,8 +4416,154 @@ func (ec *executionContext) _Hold(ctx context.Context, sel ast.SelectionSet, obj
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "coordinate":
-			out.Values[i] = ec._Hold_coordinate(ctx, field, obj)
+		case "colorName":
+			out.Values[i] = ec._Hold_colorName(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "position":
+			out.Values[i] = ec._Hold_position(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "normal":
+			out.Values[i] = ec._Hold_normal(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "rotation":
+			out.Values[i] = ec._Hold_rotation(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var holdDesignImplementors = []string{"HoldDesign"}
+
+func (ec *executionContext) _HoldDesign(ctx context.Context, sel ast.SelectionSet, obj *model.HoldDesign) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, holdDesignImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("HoldDesign")
+		case "id":
+			out.Values[i] = ec._HoldDesign_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "name":
+			out.Values[i] = ec._HoldDesign_name(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "kind":
+			out.Values[i] = ec._HoldDesign_kind(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "size":
+			out.Values[i] = ec._HoldDesign_size(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "modelUrl":
+			out.Values[i] = ec._HoldDesign_modelUrl(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var inventoryItemImplementors = []string{"InventoryItem"}
+
+func (ec *executionContext) _InventoryItem(ctx context.Context, sel ast.SelectionSet, obj *model.InventoryItem) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, inventoryItemImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("InventoryItem")
+		case "id":
+			out.Values[i] = ec._InventoryItem_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "gymId":
+			out.Values[i] = ec._InventoryItem_gymId(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "design":
+			out.Values[i] = ec._InventoryItem_design(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "color":
+			out.Values[i] = ec._InventoryItem_color(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "colorName":
+			out.Values[i] = ec._InventoryItem_colorName(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "quantity":
+			out.Values[i] = ec._InventoryItem_quantity(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "onWall":
+			out.Values[i] = ec._InventoryItem_onWall(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "available":
+			out.Values[i] = ec._InventoryItem_available(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -3710,6 +4618,13 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 		case "placeHold":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_placeHold(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "removeHold":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_removeHold(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
@@ -3882,6 +4797,28 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				}()
 				res = ec._Query_route(ctx, field)
 				if res == graphql.RequiredNull {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "holdInventory":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_holdInventory(ctx, field)
+				if res == graphql.Null {
 					atomic.AddUint32(&fs.Invalids, 1)
 				}
 				return res
@@ -4655,13 +5592,23 @@ func (ec *executionContext) marshalNHold2ᚖgithubᚗcomᚋbetadraft3dᚋcoreᚑ
 	return ec._Hold(ctx, sel, v)
 }
 
-func (ec *executionContext) unmarshalNHoldType2githubᚗcomᚋbetadraft3dᚋcoreᚑapiᚋinternalᚋgraphᚋmodelᚐHoldType(ctx context.Context, v any) (model.HoldType, error) {
-	var res model.HoldType
+func (ec *executionContext) marshalNHoldDesign2ᚖgithubᚗcomᚋbetadraft3dᚋcoreᚑapiᚋinternalᚋgraphᚋmodelᚐHoldDesign(ctx context.Context, sel ast.SelectionSet, v *model.HoldDesign) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._HoldDesign(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNHoldKind2githubᚗcomᚋbetadraft3dᚋcoreᚑapiᚋinternalᚋgraphᚋmodelᚐHoldKind(ctx context.Context, v any) (model.HoldKind, error) {
+	var res model.HoldKind
 	err := res.UnmarshalGQL(v)
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
-func (ec *executionContext) marshalNHoldType2githubᚗcomᚋbetadraft3dᚋcoreᚑapiᚋinternalᚋgraphᚋmodelᚐHoldType(ctx context.Context, sel ast.SelectionSet, v model.HoldType) graphql.Marshaler {
+func (ec *executionContext) marshalNHoldKind2githubᚗcomᚋbetadraft3dᚋcoreᚑapiᚋinternalᚋgraphᚋmodelᚐHoldKind(ctx context.Context, sel ast.SelectionSet, v model.HoldKind) graphql.Marshaler {
 	return v
 }
 
@@ -4695,6 +5642,32 @@ func (ec *executionContext) marshalNInt2int(ctx context.Context, sel ast.Selecti
 		}
 	}
 	return res
+}
+
+func (ec *executionContext) marshalNInventoryItem2ᚕᚖgithubᚗcomᚋbetadraft3dᚋcoreᚑapiᚋinternalᚋgraphᚋmodelᚐInventoryItemᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.InventoryItem) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNInventoryItem2ᚖgithubᚗcomᚋbetadraft3dᚋcoreᚑapiᚋinternalᚋgraphᚋmodelᚐInventoryItem(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNInventoryItem2ᚖgithubᚗcomᚋbetadraft3dᚋcoreᚑapiᚋinternalᚋgraphᚋmodelᚐInventoryItem(ctx context.Context, sel ast.SelectionSet, v *model.InventoryItem) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._InventoryItem(ctx, sel, v)
 }
 
 func (ec *executionContext) unmarshalNLogTickInput2githubᚗcomᚋbetadraft3dᚋcoreᚑapiᚋinternalᚋgraphᚋmodelᚐLogTickInput(ctx context.Context, v any) (model.LogTickInput, error) {
@@ -4780,6 +5753,11 @@ func (ec *executionContext) marshalNVector3D2ᚖgithubᚗcomᚋbetadraft3dᚋcor
 		return graphql.Null
 	}
 	return ec._Vector3D(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNVector3DInput2ᚖgithubᚗcomᚋbetadraft3dᚋcoreᚑapiᚋinternalᚋgraphᚋmodelᚐVector3DInput(ctx context.Context, v any) (*model.Vector3DInput, error) {
+	res, err := ec.unmarshalInputVector3DInput(ctx, v)
+	return &res, graphql.ErrorOnPath(ctx, err)
 }
 
 func (ec *executionContext) marshalNWall2githubᚗcomᚋbetadraft3dᚋcoreᚑapiᚋinternalᚋgraphᚋmodelᚐWall(ctx context.Context, sel ast.SelectionSet, v model.Wall) graphql.Marshaler {

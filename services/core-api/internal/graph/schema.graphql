@@ -4,11 +4,17 @@ type Query {
   wall(id: ID!): Wall
   routes(gymId: ID, wallId: ID): [Route!]!
   route(id: ID!): Route
+  "A gym's hold inventory: every design × colour it owns, with usage counts."
+  holdInventory(gymId: ID!): [InventoryItem!]!
 }
 
 type Mutation {
+  "Setter must be signed in; the route is attributed to them."
   createRoute(input: CreateRouteInput!):          Route!
+  "Mount one free inventory hold on the route's wall. Setter must own the route."
   placeHold(input: PlaceHoldInput!):              Hold!
+  "Take a hold off the wall (returns it to inventory). Returns the removed hold's id."
+  removeHold(id: ID!):                            ID!
   logTick(input: LogTickInput!):                  Tick!
   updateWallMesh(wallId: ID!, meshUrl: String!):  Wall!
   updateRoute(input: UpdateRouteInput!):          Route!
@@ -42,22 +48,60 @@ type Route {
   createdAt: String!
 }
 
-type Hold {
-  id:         ID!
-  routeId:    ID!
-  type:       HoldType!
-  color:      String!
-  coordinate: Vector3D!
+enum HoldKind {
+  jug
+  crimp
+  sloper
+  pinch
+  pocket
+  volume
 }
 
-enum HoldType {
-  start
-  hand
-  foot
-  finish
+"A hold shape. modelUrl is a .glb: flat back on the XY plane, +Z out of the wall, +Y up, metres."
+type HoldDesign {
+  id:       ID!
+  name:     String!
+  kind:     HoldKind!
+  size:     String!
+  modelUrl: String!
+}
+
+"How many of one design, in one colour, a gym owns."
+type InventoryItem {
+  id:        ID!
+  gymId:     ID!
+  design:    HoldDesign!
+  color:     String!
+  colorName: String!
+  quantity:  Int!
+  "Mounted on non-archived routes."
+  onWall:    Int!
+  "quantity - onWall"
+  available: Int!
+}
+
+"An inventory hold mounted on a wall as part of a route."
+type Hold {
+  id:              ID!
+  routeId:         ID!
+  inventoryItemId: ID!
+  design:          HoldDesign!
+  color:           String!
+  colorName:       String!
+  position:        Vector3D!
+  "Wall surface normal at position; the model's +Z is aligned to it."
+  normal:          Vector3D!
+  "Spin around the normal, radians."
+  rotation:        Float!
 }
 
 type Vector3D {
+  x: Float!
+  y: Float!
+  z: Float!
+}
+
+input Vector3DInput {
   x: Float!
   y: Float!
   z: Float!
@@ -72,20 +116,17 @@ type Tick {
 }
 
 input CreateRouteInput {
-  gymId:    ID!
-  wallId:   ID!
-  setterId: ID!
-  name:     String!
-  grade:    String!
+  wallId: ID!
+  name:   String!
+  grade:  String!
 }
 
 input PlaceHoldInput {
-  routeId: ID!
-  type:    HoldType!
-  color:   String!
-  x:       Float!
-  y:       Float!
-  z:       Float!
+  routeId:         ID!
+  inventoryItemId: ID!
+  position:        Vector3DInput!
+  normal:          Vector3DInput!
+  rotation:        Float!
 }
 
 input LogTickInput {

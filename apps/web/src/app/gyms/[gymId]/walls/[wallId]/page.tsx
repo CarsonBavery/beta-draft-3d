@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { apiClient, gql } from '@betadraft3d/api-client';
 import type { Hold } from '@betadraft3d/types';
 import { NAV_H, COLORS, FONT } from '../../../../theme';
+import { HOLD_FIELDS } from '../../../../lib/queries';
 
 const WallViewer = dynamic(() => import('../../../../components/WallViewer'), { ssr: false });
 
@@ -14,7 +15,7 @@ const WALL_PAGE_QUERY = gql`
     wall(id: $wallId) { id name meshUrl }
     routes(wallId: $wallId) {
       id name grade status createdAt setterId
-      holds { id type color coordinate { x y z } }
+      holds { ${HOLD_FIELDS} }
     }
   }
 `;
@@ -59,7 +60,12 @@ export default function WallViewPage({ params }: { params: { gymId: string; wall
   }, [gymId, wallId]);
 
   const selectedRoute = data?.routes.find(r => r.id === selectedRouteId) ?? null;
-  const holdsToShow   = selectedRoute?.holds ?? [];
+  // Whole wall by default; picking a route brings its holds forward and fades the rest.
+  const allHolds      = data?.routes.flatMap(r => r.holds) ?? [];
+  const holdsToShow   = selectedRoute ? selectedRoute.holds : allHolds;
+  const otherHolds    = selectedRoute
+    ? (data?.routes.filter(r => r.id !== selectedRoute.id).flatMap(r => r.holds) ?? [])
+    : [];
 
   if (loading) return <div style={centerStyle}>Loading…</div>;
   if (error || !data) return (
@@ -73,7 +79,7 @@ export default function WallViewPage({ params }: { params: { gymId: string; wall
     <div style={{ display: 'flex', width: '100%', height: `calc(100vh - ${NAV_H}px)` }}>
       {/* 3D viewer */}
       <div style={{ flex: 1, minWidth: 0 }}>
-        <WallViewer meshUrl={data.wall.meshUrl} holds={holdsToShow} readOnly />
+        <WallViewer meshUrl={data.wall.meshUrl} holds={holdsToShow} contextHolds={otherHolds} readOnly />
       </div>
 
       {/* Right panel */}
