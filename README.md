@@ -27,7 +27,9 @@ betadraft3d-monorepo/
 │   ├── core-api/             # Go GraphQL API + auth
 │   └── mesh-processor/       # Python 3D asset optimizer
 └── scripts/
-    └── gen-test-wall.mjs     # Generates public/test-wall.glb for local dev
+    ├── gen-walls.mjs         # Generates the seeded gym walls (public/walls/*.glb)
+    ├── gen-holds.mjs         # Generates the hold library models (public/holds/*.glb)
+    └── lib/glb.mjs           # Dependency-free glTF binary + PNG writer
 ```
 
 ## Prerequisites
@@ -120,13 +122,13 @@ go run github.com/99designs/gqlgen generate
 
 Keep helper functions in `internal/graph/resolvers_helpers.go`, not `schema.resolvers.go` — gqlgen comments out any non-resolver code it finds in the resolvers file when regenerating.
 
-### Generating the test wall mesh
+### Generating the wall meshes
 
 ```bash
-node scripts/gen-test-wall.mjs
+node scripts/gen-walls.mjs
 ```
 
-Writes `apps/web/public/test-wall.glb` (a 4m × 6m flat plane, ~1 kB).
+Writes the two seeded walls to `apps/web/public/walls/*.glb`: plywood panels at slab, vertical and overhang angles (with kickers), a tileable painted texture with sheet seams and a t-nut grid, crash mats and a floor. Each wall is described as a list of sections with a height → depth profile, so a new gym layout is a few lines in the `WALLS` table. Meshes whose name starts with `noplace` (mats, floor) are scenery: the viewer frames the camera on the rest and won't mount holds on them.
 
 ### Generating the hold library models
 

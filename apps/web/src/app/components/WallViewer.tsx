@@ -2,7 +2,7 @@
 
 import { Suspense, Component, useEffect, useState, type ReactNode } from 'react';
 import * as THREE from 'three';
-import { Canvas, type ThreeEvent } from '@react-three/fiber';
+import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
 import { OrbitControls, useGLTF } from '@react-three/drei';
 import type { Hold, Vector3D } from '@betadraft3d/types';
 import HoldModel from './HoldModel';
@@ -32,9 +32,12 @@ interface Props {
 
 interface SurfaceHit { position: Vector3D; normal: Vector3D }
 
+/** Wall meshes named "noplace…" (mats, floor) are scenery, not climbing surface. */
+const isScenery = (o: THREE.Object3D) => o.name.startsWith('noplace');
+
 /** Pointer position on the wall plus the outward surface normal there. */
 function surfaceHit(e: ThreeEvent<PointerEvent | MouseEvent>): SurfaceHit | null {
-  if (!e.face) return null;
+  if (!e.face || isScenery(e.object)) return null;
   const n = e.face.normal.clone().transformDirection(e.object.matrixWorld);
   // Double-sided meshes can report the back face; make the normal face the camera.
   if (n.dot(e.ray.direction) > 0) n.negate();
@@ -56,21 +59,50 @@ interface WallHandlers {
 
 // ── Wall surfaces ────────────────────────────────────────────────────────────
 
+/** Shown only if the wall's mesh fails to load. */
 function BoxWall(handlers: WallHandlers) {
   return (
-    <mesh receiveShadow {...handlers}>
-      {/* 4 m × 6 m placeholder, front face at z = 0 like the test mesh */}
-      <boxGeometry args={[4, 6, 0.3]} />
-      <meshStandardMaterial color="#8b7355" roughness={0.85} />
+    <mesh position={[0, 2, -0.15]} receiveShadow {...handlers}>
+      <boxGeometry args={[4, 4, 0.3]} />
+      <meshStandardMaterial color="#6b7280" roughness={0.9} />
     </mesh>
   );
+}
+
+/** Point the camera at the climbable part of the wall, framing all of it. */
+function useFrameWall(scene: THREE.Object3D) {
+  const { camera, controls, size } = useThree();
+  useEffect(() => {
+    const box = new THREE.Box3();
+    scene.updateMatrixWorld(true);
+    scene.traverse(o => { if ((o as THREE.Mesh).isMesh && !isScenery(o)) box.expandByObject(o); });
+    if (box.isEmpty() || !(camera instanceof THREE.PerspectiveCamera)) return;
+
+    const center = box.getCenter(new THREE.Vector3());
+    const dims = box.getSize(new THREE.Vector3());
+    const aspect = size.width / size.height;
+    const halfFov = THREE.MathUtils.degToRad(camera.fov / 2);
+    const dist = (Math.max(dims.y, dims.x / aspect) / 2 / Math.tan(halfFov)) * 1.08;
+
+    // Slightly off-axis and above centre: a three-quarter view shows the panel
+    // angles, which a dead-on view flattens.
+    camera.position.set(center.x + dims.x * 0.15, center.y + 0.6, box.max.z + dist);
+    const orbit = controls as unknown as { target: THREE.Vector3; update: () => void } | null;
+    if (orbit) { orbit.target.copy(center); orbit.update(); }
+    else camera.lookAt(center);
+  }, [scene, controls]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 function GLTFWall({ url, ...handlers }: { url: string } & WallHandlers) {
   const { scene } = useGLTF(url);
   useEffect(() => {
-    scene.traverse(o => { if ((o as THREE.Mesh).isMesh) o.receiveShadow = true; });
+    scene.traverse(o => {
+      if (!(o as THREE.Mesh).isMesh) return;
+      o.receiveShadow = true;
+      o.castShadow = !isScenery(o); // overhangs and arêtes shade the panels below
+    });
   }, [scene]);
+  useFrameWall(scene);
   return <primitive object={scene} {...handlers} />;
 }
 
@@ -123,26 +155,34 @@ export default function WallViewer({
     <div style={{ position: 'relative', width: '100%', height: '100%' }}>
       <Canvas
         shadows
-        camera={{ position: [0, 0.5, 8], fov: 50 }}
+        camera={{ position: [0, 2.4, 9], fov: 45 }}
         style={{ width: '100%', height: '100%', cursor: placing && hover ? 'crosshair' : 'auto' }}
       >
         <color attach="background" args={['#0d0d14']} />
-        <hemisphereLight args={['#ffffff', '#3a3a48', 0.9]} />
+        <fog attach="fog" args={['#0d0d14', 14, 30]} />
+
+        {/* Gym lighting: soft sky fill, a high frontal key that still reaches
+            down-facing overhang panels and casts hold shadows, and a low fill
+            standing in for light bounced off the mats. */}
+        <hemisphereLight args={['#f4f1ea', '#4a4c58', 1.0]} />
         <directionalLight
-          position={[3, 6, 8]}
-          intensity={1.8}
+          position={[3, 5, 10]}
+          intensity={2.0}
           castShadow
           shadow-mapSize={[2048, 2048]}
-          shadow-bias={-0.0005}
-          shadow-camera-left={-5}
-          shadow-camera-right={5}
-          shadow-camera-top={5}
-          shadow-camera-bottom={-5}
+          shadow-bias={-0.0004}
+          shadow-normalBias={0.02}
+          shadow-camera-left={-7}
+          shadow-camera-right={7}
+          shadow-camera-top={7}
+          shadow-camera-bottom={-7}
         />
+        <directionalLight position={[-6, 3, 6]} intensity={0.45} />
+        <directionalLight position={[-2, -1, 8]} intensity={0.5} />
 
         {meshUrl ? (
           <GLBErrorBoundary url={meshUrl} fallback={wallFallback}>
-            <Suspense fallback={wallFallback}>
+            <Suspense fallback={null}>
               <GLTFWall url={meshUrl} {...wallHandlers} />
             </Suspense>
           </GLBErrorBoundary>
@@ -186,7 +226,13 @@ export default function WallViewer({
           )}
         </Suspense>
 
-        <OrbitControls makeDefault />
+        <OrbitControls
+          makeDefault
+          enableDamping
+          minDistance={0.6}
+          maxDistance={18}
+          maxPolarAngle={Math.PI / 2 - 0.04} // never dip below the floor
+        />
       </Canvas>
 
       {readOnly && inspected && (

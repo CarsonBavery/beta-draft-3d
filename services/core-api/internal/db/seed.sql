@@ -8,14 +8,16 @@ INSERT INTO gyms (id, name, city) VALUES
   ('00000000-0000-0000-0000-000000000010', 'Vertical World', 'Seattle')
 ON CONFLICT (id) DO UPDATE SET city = EXCLUDED.city;
 
+-- Wall meshes come from scripts/gen-walls.mjs until real scans replace them.
 INSERT INTO walls (id, gym_id, name, mesh_url) VALUES
-  ('00000000-0000-0000-0000-000000000020', '00000000-0000-0000-0000-000000000010', 'Main Slab',     '/test-wall.glb'),
-  ('00000000-0000-0000-0000-000000000021', '00000000-0000-0000-0000-000000000010', 'Overhang Cave', '/test-wall.glb')
-ON CONFLICT (id) DO NOTHING;
+  ('00000000-0000-0000-0000-000000000020', '00000000-0000-0000-0000-000000000010', 'Main Slab',     '/walls/main-slab.glb'),
+  ('00000000-0000-0000-0000-000000000021', '00000000-0000-0000-0000-000000000010', 'Overhang Cave', '/walls/overhang-cave.glb')
+ON CONFLICT (id) DO UPDATE SET mesh_url = EXCLUDED.mesh_url;
 
 INSERT INTO routes (id, gym_id, wall_id, setter_id, name, grade, created_at) VALUES
   ('00000000-0000-0000-0000-000000000030', '00000000-0000-0000-0000-000000000010', '00000000-0000-0000-0000-000000000020', '00000000-0000-0000-0000-000000000001', 'Green Slabs',     'V2', '2026-06-01T10:00:00Z'),
-  ('00000000-0000-0000-0000-000000000031', '00000000-0000-0000-0000-000000000010', '00000000-0000-0000-0000-000000000020', '00000000-0000-0000-0000-000000000001', 'Crimpy Traverse', 'V5', '2026-06-10T14:30:00Z')
+  ('00000000-0000-0000-0000-000000000031', '00000000-0000-0000-0000-000000000010', '00000000-0000-0000-0000-000000000020', '00000000-0000-0000-0000-000000000001', 'Crimpy Traverse', 'V5', '2026-06-10T14:30:00Z'),
+  ('00000000-0000-0000-0000-000000000032', '00000000-0000-0000-0000-000000000010', '00000000-0000-0000-0000-000000000021', '00000000-0000-0000-0000-000000000001', 'Pink Roof',       'V4', '2026-06-20T18:00:00Z')
 ON CONFLICT (id) DO UPDATE SET wall_id = EXCLUDED.wall_id;
 
 -- ── Hold library ────────────────────────────────────────────────────────────
@@ -78,30 +80,48 @@ FROM (VALUES
 ) AS i(slug, color, color_name, quantity)
 ON CONFLICT (id) DO NOTHING;
 
--- Holds mounted on the seed routes. Main Slab's test mesh is the z = 0 plane,
--- so every hold faces +Z.
+-- Holds mounted on the seed routes, on flat panels of the generated walls.
+-- Each row gives the panel's angle (degrees past vertical: + overhangs toward
+-- the climber, − slabs lean away) and the height its angle starts (kicker).
+-- Position and surface normal follow from that:
+--   z = tan(angle) · (y − kicker),   normal = (0, −sin(angle), cos(angle))
+-- Panels (see scripts/gen-walls.mjs):
+--   Main Slab      x −4.0..−1.6  20° slab        x 0.4..2.4  vertical
+--   Overhang Cave  x −2.2.. 0.2  30° overhang, kicker 0.5 m
 INSERT INTO placed_holds (id, route_id, inventory_id, x, y, z, nx, ny, nz, rotation)
 SELECT md5('placed-' || route_id || '-' || n)::uuid,
        route_id::uuid,
        md5('inv-' || slug || '-' || color_name)::uuid,
-       x, y, 0, 0, 0, 1, rotation
+       x, y, tan(radians(angle)) * (y - kicker),
+       0, -sin(radians(angle)), cos(radians(angle)),
+       rotation
 FROM (VALUES
-  -- Green Slabs (V2): big green jugs and a sloper
-  ('00000000-0000-0000-0000-000000000030', 1, 'jug-bucket-m',    'Green', -1.50, -2.40,  0.0),
-  ('00000000-0000-0000-0000-000000000030', 2, 'jug-chunk-s',     'Green', -1.10, -1.60,  0.3),
-  ('00000000-0000-0000-0000-000000000030', 3, 'jug-handlebar-l', 'Green', -0.70, -0.70, -0.2),
-  ('00000000-0000-0000-0000-000000000030', 4, 'sloper-dome-l',   'Green', -0.20,  0.30,  0.0),
-  ('00000000-0000-0000-0000-000000000030', 5, 'jug-bucket-m',    'Green',  0.10,  1.30,  0.4),
-  ('00000000-0000-0000-0000-000000000030', 6, 'jug-chunk-s',     'Green', -0.40,  1.90, -0.5),
-  ('00000000-0000-0000-0000-000000000030', 7, 'jug-handlebar-l', 'Green',  0.20,  2.60,  0.0),
-  -- Crimpy Traverse (V5): small blue crimps and pinches moving right
-  ('00000000-0000-0000-0000-000000000031', 1, 'crimp-shelf-m',   'Blue',  -1.80, -1.30,  0.0),
-  ('00000000-0000-0000-0000-000000000031', 2, 'crimp-ledge-s',   'Blue',  -1.20, -0.90,  0.2),
-  ('00000000-0000-0000-0000-000000000031', 3, 'crimp-razor-xs',  'Blue',  -0.60, -0.50, -0.1),
-  ('00000000-0000-0000-0000-000000000031', 4, 'pinch-fin-m',     'Blue',   0.00, -0.20,  0.0),
-  ('00000000-0000-0000-0000-000000000031', 5, 'crimp-ledge-s',   'Blue',   0.60,  0.20,  0.3),
-  ('00000000-0000-0000-0000-000000000031', 6, 'crimp-razor-xs',  'Blue',   1.10,  0.70, -0.2),
-  ('00000000-0000-0000-0000-000000000031', 7, 'pocket-twofer-m', 'Blue',   1.50,  1.40,  0.0),
-  ('00000000-0000-0000-0000-000000000031', 8, 'jug-bucket-m',    'Blue',   1.60,  2.30,  0.0)
-) AS p(route_id, n, slug, color_name, x, y, rotation)
-ON CONFLICT (id) DO NOTHING;
+  -- Green Slabs (V2): big green jugs and a sloper up the 20° slab
+  ('00000000-0000-0000-0000-000000000030', 1, 'jug-bucket-m',    'Green', -3.30, 0.45, -20, 0.0,  0.0),
+  ('00000000-0000-0000-0000-000000000030', 2, 'jug-chunk-s',     'Green', -2.75, 0.95, -20, 0.0,  0.3),
+  ('00000000-0000-0000-0000-000000000030', 3, 'jug-handlebar-l', 'Green', -3.20, 1.55, -20, 0.0, -0.2),
+  ('00000000-0000-0000-0000-000000000030', 4, 'sloper-dome-l',   'Green', -2.55, 2.15, -20, 0.0,  0.0),
+  ('00000000-0000-0000-0000-000000000030', 5, 'jug-bucket-m',    'Green', -3.05, 2.75, -20, 0.0,  0.4),
+  ('00000000-0000-0000-0000-000000000030', 6, 'jug-chunk-s',     'Green', -2.40, 3.25, -20, 0.0, -0.5),
+  ('00000000-0000-0000-0000-000000000030', 7, 'jug-handlebar-l', 'Green', -2.85, 3.85, -20, 0.0,  0.0),
+  -- Crimpy Traverse (V5): small blue crimps and pinches moving right on the vertical
+  ('00000000-0000-0000-0000-000000000031', 1, 'crimp-shelf-m',   'Blue',   0.60, 0.80,   0, 0.0,  0.0),
+  ('00000000-0000-0000-0000-000000000031', 2, 'crimp-ledge-s',   'Blue',   0.85, 1.35,   0, 0.0,  0.2),
+  ('00000000-0000-0000-0000-000000000031', 3, 'crimp-razor-xs',  'Blue',   1.15, 1.10,   0, 0.0, -0.1),
+  ('00000000-0000-0000-0000-000000000031', 4, 'pinch-fin-m',     'Blue',   1.40, 1.65,   0, 0.0,  0.0),
+  ('00000000-0000-0000-0000-000000000031', 5, 'crimp-ledge-s',   'Blue',   1.70, 1.40,   0, 0.0,  0.3),
+  ('00000000-0000-0000-0000-000000000031', 6, 'crimp-razor-xs',  'Blue',   1.95, 1.95,   0, 0.0, -0.2),
+  ('00000000-0000-0000-0000-000000000031', 7, 'pocket-twofer-m', 'Blue',   2.15, 2.55,   0, 0.0,  0.0),
+  ('00000000-0000-0000-0000-000000000031', 8, 'jug-bucket-m',    'Blue',   1.85, 3.30,   0, 0.0,  0.0),
+  -- Pink Roof (V4): pink jugs and pockets up the 30° overhang, around a volume
+  ('00000000-0000-0000-0000-000000000032', 1, 'jug-chunk-s',     'Pink',  -1.60, 0.75,  30, 0.5,  0.0),
+  ('00000000-0000-0000-0000-000000000032', 2, 'jug-chunk-s',     'Pink',  -1.10, 0.90,  30, 0.5,  0.4),
+  ('00000000-0000-0000-0000-000000000032', 3, 'pocket-twofer-m', 'Pink',  -1.45, 1.60,  30, 0.5, -0.3),
+  ('00000000-0000-0000-0000-000000000032', 4, 'volume-wedge-l',  'White', -0.95, 2.20,  30, 0.5,  0.2),
+  ('00000000-0000-0000-0000-000000000032', 5, 'jug-chunk-s',     'Pink',  -0.45, 2.55,  30, 0.5,  0.6),
+  ('00000000-0000-0000-0000-000000000032', 6, 'pocket-twofer-m', 'Pink',  -1.30, 3.10,  30, 0.5,  0.0),
+  ('00000000-0000-0000-0000-000000000032', 7, 'jug-chunk-s',     'Pink',  -0.80, 3.75,  30, 0.5, -0.4)
+) AS p(route_id, n, slug, color_name, x, y, angle, kicker, rotation)
+ON CONFLICT (id) DO UPDATE
+  SET x = EXCLUDED.x, y = EXCLUDED.y, z = EXCLUDED.z,
+      nx = EXCLUDED.nx, ny = EXCLUDED.ny, nz = EXCLUDED.nz, rotation = EXCLUDED.rotation;

@@ -55,12 +55,21 @@ async function render(url: string, color: string): Promise<string> {
   if (!renderer) setup();
 
   mesh.geometry = geometry;
-  (mesh.material as THREE.MeshStandardMaterial).color.set(color);
-  // Tilt so the hold's face and depth both read, like looking up at the wall.
-  mesh.rotation.set(-0.35, 0.45, 0);
+  const mat = mesh.material as THREE.MeshStandardMaterial;
+  mat.color.set(color);
+  if (mat.vertexColors !== !!geometry.attributes.color) {
+    mat.vertexColors = !!geometry.attributes.color;
+    mat.needsUpdate = true;
+  }
+  // Three-quarter view from slightly above, as a setter sees a hold on the
+  // wall: the face, the incut on top, and the depth off the wall all read.
+  mesh.rotation.set(0.4, -0.6, 0);
+  mesh.updateMatrix();
 
+  // Rotation happens about the model origin (the flat back), not the bounding
+  // centre, so rotate the centre too before cancelling it out.
   const { center, radius } = geometry.boundingSphere!;
-  mesh.position.copy(center).multiplyScalar(-1);
+  mesh.position.copy(center).applyEuler(mesh.rotation).multiplyScalar(-1);
   const dist = radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.05;
   camera.position.set(0, 0, dist);
   camera.lookAt(0, 0, 0);
