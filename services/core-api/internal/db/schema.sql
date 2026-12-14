@@ -2,8 +2,11 @@ CREATE TABLE IF NOT EXISTS users (
     id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     email        TEXT NOT NULL UNIQUE,
     display_name TEXT NOT NULL,
+    password_hash TEXT, -- bcrypt; NULL = cannot sign in
     created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_idx ON users (lower(email));
 
 CREATE TABLE IF NOT EXISTS gyms (
     id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),

@@ -1,8 +1,11 @@
 -- Seed data for local development. Safe to re-run.
 
-INSERT INTO users (id, email, display_name) VALUES
-  ('00000000-0000-0000-0000-000000000001', 'setter@verticalworld.com', 'Alex Setter')
-ON CONFLICT (id) DO NOTHING;
+-- Dev setter account. Password: betadraft_dev (bcrypt hash from cmd/hashpw).
+-- Don't load this seed into a public deployment without changing it.
+INSERT INTO users (id, email, display_name, password_hash) VALUES
+  ('00000000-0000-0000-0000-000000000001', 'setter@verticalworld.com', 'Alex Setter',
+   '$2a$12$vfevfYdWeIRfOvelR/WSQe76CwnKDjfuQaliAzQu0H2UJuxfD4Zlu')
+ON CONFLICT (id) DO UPDATE SET password_hash = COALESCE(users.password_hash, EXCLUDED.password_hash);
 
 INSERT INTO gyms (id, name, city) VALUES
   ('00000000-0000-0000-0000-000000000010', 'Vertical World', 'Seattle')

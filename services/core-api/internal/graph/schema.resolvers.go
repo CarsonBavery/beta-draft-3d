@@ -132,18 +132,33 @@ func (r *mutationResolver) RemoveHold(ctx context.Context, id string) (string, e
 
 // LogTick is the resolver for the logTick field.
 func (r *mutationResolver) LogTick(ctx context.Context, input model.LogTickInput) (*model.Tick, error) {
+	user := auth.UserFromContext(ctx)
+	if user == nil {
+		return nil, errors.New("sign in to log ticks")
+	}
+	if input.Attempts < 1 || input.Attempts > 1000 {
+		return nil, errors.New("attempts must be between 1 and 1000")
+	}
+	// Only routes that are on the wall can be ticked.
 	t := &model.Tick{}
 	err := r.DB.QueryRow(ctx,
 		`INSERT INTO ticks (user_id, route_id, attempts)
-		 VALUES ($1, $2, $3)
+		 SELECT $1, id, $3 FROM routes WHERE id = $2 AND status = 'active'
 		 RETURNING id::text, user_id::text, route_id::text, attempts, completed_at::text`,
-		input.UserID, input.RouteID, input.Attempts,
+		user.UserID, input.RouteID, input.Attempts,
 	).Scan(&t.ID, &t.UserID, &t.RouteID, &t.Attempts, &t.CompletedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, errors.New("route not found or not active")
+	}
 	return t, err
 }
 
 // UpdateWallMesh is the resolver for the updateWallMesh field.
 func (r *mutationResolver) UpdateWallMesh(ctx context.Context, wallID string, meshURL string) (*model.Wall, error) {
+	// Only the mesh-processor (holding MESH_PROCESSOR_TOKEN) may repoint a wall.
+	if !auth.IsService(ctx) {
+		return nil, errors.New("unauthorized")
+	}
 	if _, err := r.DB.Exec(ctx, `UPDATE walls SET mesh_url = $1 WHERE id = $2`, meshURL, wallID); err != nil {
 		return nil, err
 	}

@@ -193,11 +193,16 @@ def _store_mesh_url(api_url: str, wall_id: str, mesh_url: str) -> None:
         "query": "mutation UpdateWallMesh($wallId: ID!, $meshUrl: String!) { updateWallMesh(wallId: $wallId, meshUrl: $meshUrl) { id meshUrl } }",
         "variables": {"wallId": wall_id, "meshUrl": mesh_url},
     }
+    # updateWallMesh is service-only: the API checks this bearer token.
+    token = os.environ.get("MESH_PROCESSOR_TOKEN")
+    if not token:
+        logger.error("MESH_PROCESSOR_TOKEN is not set; cannot store mesh URL for wall %s", wall_id)
+        return
     payload = json.dumps(mutation).encode()
     req = urllib.request.Request(
         f"{api_url.rstrip('/')}/graphql",
         data=payload,
-        headers={"Content-Type": "application/json"},
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {token}"},
         method="POST",
     )
     try:

@@ -67,11 +67,20 @@ The API reads these from the shell environment — no `.env` file required for l
 
 | Variable | Default | Notes |
 |---|---|---|
-| `DATABASE_URL` | `postgres://postgres:betadraft_dev@localhost:5432/betadraft3d?sslmode=disable` | PostgreSQL connection string |
-| `BETADRAFT_JWT_SECRET` | `betadraft_dev_secret_change_in_production_now!!` | Must match between Go API and Next.js middleware |
-| `DEV_PASSWORD` | `betadraft_dev` | Accepted for any user in the `users` table during development |
+| `APP_ENV` | (unset) | `production` turns on the checks below, `Secure` cookies, and hides `/playground` |
+| `DATABASE_URL` | `postgres://postgres:betadraft_dev@localhost:5432/betadraft3d?sslmode=disable` | PostgreSQL connection string; required in production |
+| `BETADRAFT_JWT_SECRET` | `betadraft_dev_secret_change_in_production_now!!` | Must match between Go API and Next.js middleware. In production it must be set, non-default and ≥ 32 characters, or the API refuses to start |
+| `ALLOWED_ORIGINS` | `http://localhost:3000` | Comma-separated origins allowed to call the API cross-origin with cookies |
+| `MESH_PROCESSOR_TOKEN` | (unset) | Shared secret the mesh-processor sends as `Authorization: Bearer …` to call `updateWallMesh`. Unset = that mutation is disabled |
 
-> **Production:** Set `BETADRAFT_JWT_SECRET` to a strong random value on both the Go API host and the Next.js deployment.
+Passwords are per-user bcrypt hashes (`users.password_hash`). To set one:
+
+```bash
+cd services/core-api
+go run ./cmd/hashpw 'new password'   # prints a hash to store in users.password_hash
+```
+
+Failed sign-ins are throttled per email address (`internal/auth/ratelimit.go`).
 
 ### 4. Run locally
 
@@ -167,4 +176,6 @@ netstat -ano | grep ":3000 " | awk '{print $5}' | xargs -I{} taskkill //F //PID 
 | 13 | App shell + global navigation | Done |
 | 14 | Hold visualization (sequence numbers, path line, info card) | Done |
 | 15 | Gym finder + wall-scoped routes | Done |
-| Next | Real wall scan + visual polish, security fixes, deploy, CI | Planned |
+| — | Visual polish: generated gym walls, lighting, camera | Done |
+| — | Security hardening: real passwords, authz on ticks + wall meshes, CORS allowlist, production config checks | Done |
+| Next | CI, deploy | Planned |
