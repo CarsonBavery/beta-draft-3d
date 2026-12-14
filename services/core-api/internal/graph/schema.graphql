@@ -129,8 +129,8 @@ input PlaceHoldInput {
   rotation:        Float!
 }
 
+# The climber is the signed-in user; it is never taken from the input.
 input LogTickInput {
-  userId:   ID!
   routeId:  ID!
   attempts: Int!
 }

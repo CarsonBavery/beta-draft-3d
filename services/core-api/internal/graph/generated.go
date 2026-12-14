@@ -4139,20 +4139,13 @@ func (ec *executionContext) unmarshalInputLogTickInput(ctx context.Context, obj 
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"userId", "routeId", "attempts"}
+	fieldsInOrder := [...]string{"routeId", "attempts"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
 			continue
 		}
 		switch k {
-		case "userId":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("userId"))
-			data, err := ec.unmarshalNID2string(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.UserID = data
 		case "routeId":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("routeId"))
 			data, err := ec.unmarshalNID2string(ctx, v)

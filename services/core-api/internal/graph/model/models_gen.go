@@ -61,7 +61,6 @@ type InventoryItem struct {
 }
 
 type LogTickInput struct {
-	UserID   string `json:"userId"`
 	RouteID  string `json:"routeId"`
 	Attempts int    `json:"attempts"`
 }

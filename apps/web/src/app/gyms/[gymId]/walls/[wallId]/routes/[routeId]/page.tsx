@@ -118,7 +118,7 @@ export default function WallRouteDetailPage({
     setTickState('saving');
     try {
       await apiClient.request(LOG_TICK_MUTATION, {
-        input: { userId: user.userId, routeId: route.id, attempts },
+        input: { routeId: route.id, attempts },
       });
       setTickState('done');
     } catch { setTickState('error'); }
