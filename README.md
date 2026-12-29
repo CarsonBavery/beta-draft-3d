@@ -163,6 +163,14 @@ netstat -ano | grep ":3000 " | awk '{print $5}' | xargs -I{} taskkill //F //PID 
 | 11 | mesh-processor S3 integration (pipeline is currently simulated) | Partial |
 | 12 | Route lifecycle management (draft/active/archived) | Done |
 | 13 | App shell + global navigation | Done |
-| 14 | Hold visualization (sequence numbers, path line, info card) | Done |
+| 14 | Hold visualization (info card; sequence numbers and path line were lost in the hold-library change) | Partial |
 | 15 | Gym finder + wall-scoped routes | Done |
-| Next | Real wall scan + visual polish, security fixes, deploy, CI | Planned |
+| — | Hold library (gym inventory on walls) | Done |
+| 16 | Stabilise: merge open PRs, connection fix, Next.js upgrade, CI | Next |
+| 17 | Routes a climber can read: start/finish, drafts, gym roles, phone layout | Planned |
+| 18 | One real scanned wall through a real pipeline | Planned |
+| 19 | Pilot-ready: hosting, sign-up, faster setting, QR sharing | Planned |
+| 20 | Gym pilot, then a go / change / stop decision | Planned |
+| 21–23 | Climber loop, gym management, launch polish | Planned |
+
+Details, exit gates and the current project assessment: [Project Blueprint](BetaDraft3D_Project_Blueprint.md#where-the-project-stands).
